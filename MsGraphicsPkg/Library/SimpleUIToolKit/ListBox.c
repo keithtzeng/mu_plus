@@ -319,7 +319,14 @@ RenderCell (
     goto Exit;
   }
 
-  if (CellIndex == this->m_SelectedCell) {
+  if ((this->m_Flags & UIT_LISTBOX_FLAGS_DROPDOWN) &&
+      this->m_DropDownExpanded &&
+      (CellIndex == this->m_HighlightedCell) &&
+      (CellIndex != this->m_SelectedCell))
+  {
+    pFillColor = &this->m_HoverColor;
+    CopyMem (&StringInfo->ForegroundColor, &gMsColorTable.ListBoxNormalFGColor, sizeof (EFI_GRAPHICS_OUTPUT_BLT_PIXEL));
+  } else if (CellIndex == this->m_SelectedCell) {
     pFillColor = &this->m_SelectColor;
     // TODO - need to pass in font color.
     CopyMem (&StringInfo->ForegroundColor, &gMsColorTable.ListBoxSelectFGColor, sizeof (EFI_GRAPHICS_OUTPUT_BLT_PIXEL));
@@ -447,6 +454,205 @@ Exit:
 }
 
 static
+VOID
+ShiftCellBounds (
+  IN CellDisplayInfo *Cell,
+  IN INT32            OffsetY
+  )
+{
+  Cell->CellBounds.Top        += OffsetY;
+  Cell->CellBounds.Bottom     += OffsetY;
+  Cell->CellTextBounds.Top    += OffsetY;
+  Cell->CellTextBounds.Bottom += OffsetY;
+}
+
+static
+VOID
+RenderDropDownCell (
+  IN ListBox *this,
+  IN UINT32   CellIndex,
+  IN UINT32   Top,
+  IN BOOLEAN  Highlighted
+  )
+{
+  CellDisplayInfo SavedCell;
+  UINT32          SavedHighlight;
+  INT32           OffsetY;
+
+  if (CellIndex >= this->m_NumberOfCells) {
+    return;
+  }
+
+  CopyMem (&SavedCell, &this->m_pCells[CellIndex], sizeof (SavedCell));
+  OffsetY = (INT32)Top - (INT32)this->m_pCells[CellIndex].CellBounds.Top;
+  ShiftCellBounds (&this->m_pCells[CellIndex], OffsetY);
+  SavedHighlight = this->m_HighlightedCell;
+  this->m_HighlightedCell = Highlighted ? CellIndex : UIT_INVALID_SELECTION;
+  RenderCell (this, CellIndex);
+  CopyMem (&this->m_pCells[CellIndex], &SavedCell, sizeof (SavedCell));
+  this->m_HighlightedCell = SavedHighlight;
+}
+
+static
+VOID
+RenderDropDown (
+  IN ListBox *this
+  )
+{
+  UINT32 Index;
+  UINT32 Top;
+  UINT32 CellHeight;
+
+  if (this->m_NumberOfCells == 0) {
+    return;
+  }
+
+  CellHeight = SWM_RECT_HEIGHT (this->m_pCells[0].CellBounds);
+  RenderDropDownCell (this, this->m_SelectedCell, this->m_ListBoxBounds.Top, TRUE);
+
+  if (!this->m_DropDownExpanded) {
+    return;
+  }
+
+  for (Index = 0; Index < this->m_NumberOfCells; Index++) {
+    Top = this->m_ListBoxBounds.Bottom + 1 + (Index * CellHeight);
+    RenderDropDownCell (this, Index, Top, (Index == this->m_HighlightedCell));
+  }
+}
+
+static
+OBJECT_STATE
+DrawDropDown (
+  IN    ListBox          *this,
+  IN    BOOLEAN          DrawHighlight,
+  IN    SWM_INPUT_STATE  *pInputState,
+  OUT   VOID             **pSelectionContext
+  )
+{
+  EFI_KEY_DATA  *Key;
+  UINT32        Index;
+  UINT32        CellHeight;
+  BOOLEAN       Pressed;
+  UINTN         TouchY;
+
+  if (pSelectionContext != NULL) {
+    *pSelectionContext = NULL;
+  }
+
+  if (DrawHighlight && (this->m_HighlightedCell == UIT_INVALID_SELECTION)) {
+    this->m_HighlightedCell = this->m_SelectedCell;
+  }
+
+  if ((pInputState == NULL) || (this->m_State == GRAYED)) {
+    RenderDropDown (this);
+    return NORMAL;
+  }
+
+  if (this->m_NumberOfCells == 0) {
+    return NORMAL;
+  }
+
+  this->m_State = NORMAL;
+  if (pInputState->InputType == SWM_INPUT_TYPE_KEY) {
+    Key = &pInputState->State.KeyState;
+    if (!this->m_DropDownExpanded) {
+      if ((Key->Key.UnicodeChar == L' ') ||
+          (Key->Key.UnicodeChar == CHAR_CARRIAGE_RETURN))
+      {
+        this->m_DropDownExpanded = TRUE;
+        this->m_HighlightedCell  = this->m_SelectedCell;
+      } else if ((Key->Key.ScanCode == SCAN_DOWN) &&
+                 (this->m_HighlightedCell < (this->m_NumberOfCells - 1))) {
+        this->m_HighlightedCell++;
+      } else if ((Key->Key.ScanCode == SCAN_UP) &&
+                 (this->m_HighlightedCell > 0)) {
+        this->m_HighlightedCell--;
+      }
+    } else if (Key->Key.ScanCode == SCAN_ESC) {
+      this->m_DropDownExpanded = FALSE;
+    } else if ((Key->Key.UnicodeChar == L' ') ||
+               (Key->Key.UnicodeChar == CHAR_CARRIAGE_RETURN))
+    {
+      if (this->m_HighlightedCell < this->m_NumberOfCells) {
+        this->m_SelectedCell     = this->m_HighlightedCell;
+        this->m_LastAction       = LB_ACTION_SELECT;
+        this->m_DropDownExpanded = FALSE;
+        this->m_State             = SELECT;
+        RenderDropDown (this);
+        if (pSelectionContext != NULL) {
+          *pSelectionContext = this->m_pSelectionContext;
+        }
+        return SELECT;
+      }
+    } else if ((Key->Key.ScanCode == SCAN_DOWN) &&
+               (this->m_HighlightedCell < (this->m_NumberOfCells - 1))) {
+      this->m_HighlightedCell++;
+    } else if ((Key->Key.ScanCode == SCAN_UP) &&
+               (this->m_HighlightedCell > 0)) {
+      this->m_HighlightedCell--;
+    }
+
+    RenderDropDown (this);
+    return NORMAL;
+  }
+
+  if (pInputState->InputType != SWM_INPUT_TYPE_TOUCH) {
+    RenderDropDown (this);
+    return NORMAL;
+  }
+
+  Pressed    = (pInputState->State.TouchState.ActiveButtons == 0x01);
+  TouchY     = pInputState->State.TouchState.CurrentY;
+  CellHeight = SWM_RECT_HEIGHT (this->m_pCells[0].CellBounds);
+
+  if (!this->m_DropDownExpanded) {
+    if (Pressed &&
+        (pInputState->State.TouchState.CurrentX >= this->m_ListBoxBounds.Left) &&
+        (pInputState->State.TouchState.CurrentX <= this->m_ListBoxBounds.Right) &&
+        (TouchY >= this->m_ListBoxBounds.Top) &&
+        (TouchY <= this->m_ListBoxBounds.Bottom))
+    {
+      this->m_DropDownExpanded = TRUE;
+      this->m_HighlightedCell  = this->m_SelectedCell;
+      this->m_CaptureIndex     = UIT_INVALID_SELECTION;
+    }
+  } else if ((TouchY >= this->m_ListBoxBounds.Top) &&
+             (TouchY <= this->m_ListBoxBounds.Bottom))
+  {
+    if (Pressed) {
+      this->m_DropDownExpanded = FALSE;
+      this->m_CaptureIndex     = UIT_INVALID_SELECTION;
+    }
+  } else if ((TouchY > this->m_ListBoxBounds.Bottom) &&
+             (TouchY <= (this->m_ListBoxBounds.Bottom + (this->m_NumberOfCells * CellHeight))))
+  {
+    Index = (UINT32)((TouchY - this->m_ListBoxBounds.Bottom - 1) / CellHeight);
+    if (Index < this->m_NumberOfCells) {
+      this->m_HighlightedCell = Index;
+      if (Pressed) {
+        this->m_CaptureIndex = Index;
+      } else if (this->m_CaptureIndex == Index) {
+        this->m_SelectedCell     = Index;
+        this->m_LastAction       = LB_ACTION_SELECT;
+        this->m_DropDownExpanded = FALSE;
+        this->m_State             = SELECT;
+        RenderDropDown (this);
+        if (pSelectionContext != NULL) {
+          *pSelectionContext = this->m_pSelectionContext;
+        }
+        this->m_CaptureIndex     = UIT_INVALID_SELECTION;
+        return SELECT;
+      }
+    }
+  } else if (!Pressed) {
+    this->m_DropDownExpanded = FALSE;
+  }
+
+  RenderDropDown (this);
+  return NORMAL;
+}
+
+static
 OBJECT_STATE
 Draw (
   IN    ListBox          *this,
@@ -459,6 +665,10 @@ Draw (
   VOID            *Context      = NULL;
   BOOLEAN         RefreshCtl    = TRUE;
   TOUCH_LOCATION  TouchLocation = LocationNone;
+
+  if ((this->m_Flags & UIT_LISTBOX_FLAGS_DROPDOWN) != 0) {
+    return DrawDropDown (this, DrawHighlight, pInputState, pSelectionContext);
+  }
 
   DEBUG ((DEBUG_INFO, "Listbox Draw - Sel=%d, this=%p, Highlight=%d, Input=%p, HighCell=%d\n", this->m_SelectedCell, this, (UINT32)DrawHighlight, pInputState, this->m_HighlightedCell));
   // Clear the cell highlight if we aren't asked to draw it.
@@ -872,6 +1082,8 @@ CopySettings (
     this->m_HighlightedCell = this->m_NumberOfCells;
   }
 
+  this->m_DropDownExpanded = FALSE;
+  this->m_CaptureIndex     = UIT_INVALID_SELECTION;
   DEBUG ((DEBUG_INFO, "Listbox CopySettings. Selected=%d, Highlighted=%d\n", this->m_SelectedCell, this->m_HighlightedCell));
   return EFI_SUCCESS;
 }
@@ -918,6 +1130,8 @@ Ctor (
   this->m_LastAction   = LB_ACTION_NONE;
 
   this->m_HighlightedCell   = UIT_INVALID_SELECTION;
+  this->m_CaptureIndex      = UIT_INVALID_SELECTION;
+  this->m_DropDownExpanded  = FALSE;
   this->m_Flags             = Flags;
   this->m_pSelectionContext = pSelectionContext;
   this->m_State             = NORMAL;
@@ -933,7 +1147,7 @@ Ctor (
     CellBox.Left,
     CellBox.Top,
     SWM_RECT_WIDTH (CellBox),
-    (SWM_RECT_HEIGHT (CellBox) * this->m_NumberOfCells)
+    ((this->m_Flags & UIT_LISTBOX_FLAGS_DROPDOWN) ? SWM_RECT_HEIGHT (CellBox) : (SWM_RECT_HEIGHT (CellBox) * this->m_NumberOfCells))
     );
 
   this->m_pCells = AllocateZeroPool (this->m_NumberOfCells * sizeof (CellDisplayInfo));

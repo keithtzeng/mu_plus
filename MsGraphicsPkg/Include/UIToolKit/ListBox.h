@@ -15,6 +15,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #define UIT_LISTBOX_FLAGS_ORDERED_LIST  0x00000001
 #define UIT_LISTBOX_FLAGS_ALLOW_DELETE  0x00000002
 #define UIT_LISTBOX_FLAGS_CHECKBOX      0x00000004
+#define UIT_LISTBOX_FLAGS_DROPDOWN      0x00000008
 
 // PUBLIC: ListBox cell data.
 //
@@ -110,6 +111,7 @@ typedef struct _ListBox {
   UINT32                           m_CaptureIndex;
   UINTN                            m_CapturePointX;
   OBJECT_STATE                     m_State;
+  BOOLEAN                          m_DropDownExpanded;
 
   // *** Functions ***
   //

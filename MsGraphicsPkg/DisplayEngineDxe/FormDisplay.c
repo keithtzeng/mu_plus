@@ -1460,6 +1460,8 @@ CreateFormControls (
           if (((EFI_IFR_ORDERED_LIST *)Statement->OpCode)->Flags & EMBEDDED_DELETE) {
             Flags |= UIT_LISTBOX_FLAGS_ALLOW_DELETE;
           }
+        } else {
+          Flags |= UIT_LISTBOX_FLAGS_DROPDOWN;
         }
 
         // Build a list of pointers to option strings.
