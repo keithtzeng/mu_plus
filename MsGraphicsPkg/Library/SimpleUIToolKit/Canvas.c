@@ -23,6 +23,7 @@ RenderCanvas (
 {
   UIT_CANVAS_CHILD_CONTROL  *pChildControl = this->m_pControls;
   ControlBase               *pControlBase;
+  UINTN                     Pass;
 
   // NOTE: We assume that it's not necessary to fill the entire canvas - it's already been cleared for us.  If
   // we have to fill it every time we render it's a notable performance impact.  Instead, we clear individual control
@@ -31,19 +32,26 @@ RenderCanvas (
 
   // Walk each of the child controls and ask them to draw themselves.
   //
-  while (NULL != pChildControl) {
-    pControlBase = (ControlBase *)pChildControl->pControl;
+  // Popup-style controls are rendered in a second pass so their overlay is
+  // never overwritten by a later sibling.
+  //
+  for (Pass = 0; Pass < 2; Pass++) {
+    pChildControl = this->m_pControls;
+    while (NULL != pChildControl) {
+      pControlBase = (ControlBase *)pChildControl->pControl;
+      if (pControlBase->DrawOnTop == (Pass == 1)) {
+        // Call the control's base class draw routine.
+        //
+        pControlBase->Draw (
+                        pControlBase,
+                        (this->m_pCurrentHighlight == pChildControl ? TRUE : FALSE),
+                        pInputState,
+                        pSelectionContext
+                        );
+      }
 
-    // Call the control's base class draw routine.
-    //
-    pControlBase->Draw (
-                    pControlBase,
-                    (this->m_pCurrentHighlight == pChildControl ? TRUE : FALSE),
-                    pInputState,
-                    pSelectionContext
-                    );
-
-    pChildControl = pChildControl->pNext;
+      pChildControl = pChildControl->pNext;
+    }
   }
 
   return NORMAL;
@@ -708,6 +716,12 @@ Draw (
                                      pSelectionContext
                                      );
 
+      if (pControlBase->CapturePointer) {
+        this->m_pCapturedPointer = pControlBase;
+      } else if (this->m_pCapturedPointer == pControlBase) {
+        this->m_pCapturedPointer = NULL;
+      }
+
       this->m_pCurrentSelectedControl = (VOID *)pControlBase;
     }
 
@@ -725,6 +739,12 @@ Draw (
                                      pSelectionContext
                                      );
 
+      if (pControlBase->CapturePointer) {
+        this->m_pCapturedPointer = pControlBase;
+      } else if (this->m_pCapturedPointer == pControlBase) {
+        this->m_pCapturedPointer = NULL;
+      }
+
       this->m_pCurrentSelectedControl = (VOID *)pControlBase;
     }
 
@@ -738,7 +758,6 @@ Draw (
     //
     pTouchState = &pInputState->State.TouchState;
 
- #if 0 // Nobody sets m_pCapturedPointer
     if (NULL != this->m_pCapturedPointer) {
       pControlBase = this->m_pCapturedPointer;
 
@@ -748,16 +767,18 @@ Draw (
                                      pInputState,
                                      pSelectionContext
                                      );
-      if (pTouchState->ActiveButtons == 0x00) {
+      if (!pControlBase->CapturePointer) {
         this->m_pCapturedPointer = NULL;
+      }
+
+      if (SELECT == ControlState) {
+        this->ClearHighlight (this);
       }
 
       this->m_pCurrentSelectedControl = (VOID *)pControlBase;
 
       return ControlState;
     }
-
- #endif
 
     while (NULL != pChildControl) {
       pControlBase      = (ControlBase *)pChildControl->pControl;
@@ -772,6 +793,10 @@ Draw (
                                        pInputState,
                                        pSelectionContext
                                        );
+
+        if (pControlBase->CapturePointer) {
+          this->m_pCapturedPointer = pControlBase;
+        }
 
         // If the control indicates it's being selected, clear the highlight.
         //

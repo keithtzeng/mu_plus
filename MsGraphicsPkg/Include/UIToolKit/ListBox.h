@@ -10,6 +10,11 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #ifndef _UIT_LIST_BOX_H_
 #define _UIT_LIST_BOX_H_
 
+//
+// DROPDOWN is a single-selection presentation mode. It cannot be combined
+// with the ordered-list, checkbox, or delete modes.
+//
+
 // ListBox option flags.
 //
 #define UIT_LISTBOX_FLAGS_ORDERED_LIST  0x00000001
@@ -112,6 +117,11 @@ typedef struct _ListBox {
   UINTN                            m_CapturePointX;
   OBJECT_STATE                     m_State;
   BOOLEAN                          m_DropDownExpanded;
+  SWM_RECT                         m_DropDownPopupBounds;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    *m_DropDownBackground;
+  UINT32                           m_DropDownFirstVisibleCell;
+  UINT32                           m_DropDownVisibleCellCount;
+  BOOLEAN                          m_DropDownBackgroundValid;
 
   // *** Functions ***
   //
@@ -143,6 +153,12 @@ typedef struct _ListBox {
   (*GetSelectedCellIndex)(
     IN  struct _ListBox *this,
     OUT LB_RETURN_DATA  *pReturnData
+    );
+
+  EFI_STATUS
+  (*SetSelectedCellIndex)(
+    IN struct _ListBox  *this,
+    IN UINT32  SelectedCell
     );
 } ListBox;
 

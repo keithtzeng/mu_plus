@@ -55,6 +55,16 @@ typedef struct _ControlBase {
   //
   OBJECT_TYPE    ControlType;
 
+  //
+  // Popup-style controls set DrawOnTop while their overlay is visible so a
+  // container can render them after its ordinary children. CapturePointer
+  // requests exclusive pointer delivery until the control clears it. These
+  // are generic presentation hints; containers do not need to know the
+  // concrete control type.
+  //
+  BOOLEAN    DrawOnTop;
+  BOOLEAN    CapturePointer;
+
   // *** Functions ***
   //
   VOID

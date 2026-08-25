@@ -1348,7 +1348,9 @@ CreateFormControls (
         UINT32                   OptionCount;
         LIST_ENTRY               *OLLink;
         DISPLAY_QUESTION_OPTION  *OneOfOption;
+        DISPLAY_QUESTION_OPTION  *CurrentOneOfOption;
         UIT_LB_CELLDATA          *OptionList;
+        UINT32                   SelectedOptionIndex;
         UINT32                   Flags = 0;
 
         UINT32  ListWidth;
@@ -1464,6 +1466,12 @@ CreateFormControls (
           Flags |= UIT_LISTBOX_FLAGS_DROPDOWN;
         }
 
+        CurrentOneOfOption  = NULL;
+        SelectedOptionIndex = 0;
+        if (EFI_IFR_ONE_OF_OP == Statement->OpCode->OpCode) {
+          CurrentOneOfOption = ValueToOption (Statement, &Statement->CurrentValue);
+        }
+
         // Build a list of pointers to option strings.
         //
         OptionCount = 0;
@@ -1471,6 +1479,10 @@ CreateFormControls (
         while (!IsNull (&Statement->OptionListHead, OLLink)) {
           OneOfOption                      = DISPLAY_QUESTION_OPTION_FROM_LINK (OLLink);
           OptionList[OptionCount].CellText = (CHAR16 *)HiiGetString (FormData->HiiHandle, OneOfOption->OptionOpCode->Option, NULL);
+          if (OneOfOption == CurrentOneOfOption) {
+            SelectedOptionIndex = OptionCount;
+          }
+
           if (Flags & UIT_LISTBOX_FLAGS_CHECKBOX) {
             if (OneOfOption->OptionOpCode->Value.u32 & ORDERED_LIST_CHECKBOX_VALUE_32) {
               OptionList[OptionCount].CheckBoxSelected = TRUE;
@@ -1518,6 +1530,11 @@ CreateFormControls (
         if (NULL == LB) {
           Status = EFI_OUT_OF_RESOURCES;
           break;
+        }
+
+        if ((Flags & UIT_LISTBOX_FLAGS_DROPDOWN) != 0) {
+          Status = LB->SetSelectedCellIndex (LB, SelectedOptionIndex);
+          ASSERT_EFI_ERROR (Status);
         }
 
         MenuOption->BaseControl = &LB->Base;
