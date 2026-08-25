@@ -15,11 +15,15 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 // Prefix a one-of question with this GUID opcode to render it as an extensible
 // radio-button group instead of the default drop-down list. The option list
-// supplies the radio labels and values.
+// supplies the radio labels and values. The UINT8 opcode payload selects one
+// of the orientations below.
 #define RADIO_BUTTON_GROUP_OPCODE_GUID                                  \
   {                                                                    \
     0xf28a9cc6, 0x2e0c, 0x4f1e, { 0x8f, 0x6d, 0x19, 0xb8, 0xa3, 0xa9, 0x64, 0x5c }  \
   }
+
+#define RADIO_BUTTON_GROUP_ORIENTATION_VERTICAL    0x00
+#define RADIO_BUTTON_GROUP_ORIENTATION_HORIZONTAL  0x01
 
 // Prefix a string question with this GUID opcode to restrict its edit box to
 // unsigned decimal digits. The HII value remains a string so consumers can

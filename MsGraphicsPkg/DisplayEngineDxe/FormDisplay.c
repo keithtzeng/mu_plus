@@ -914,13 +914,14 @@ CreateFormControls (
   UI_MENU_OPTION                 *MenuOption;
   CHAR16                         *Description;
   FORM_DISPLAY_ENGINE_STATEMENT  *Statement;
-  BOOLEAN                        GridScope               = FALSE;
-  Grid                           *LocalGrid              = NULL;
-  UINT16                         CurrentColumn           = 0;
-  UINT16                         CurrentRow              = 0;
-  BOOLEAN                        FoundFirstGridSubtitle  = FALSE;
-  BOOLEAN                        RenderNextOneOfAsRadio  = FALSE;
-  BOOLEAN                        RenderNextStringNumeric = FALSE;
+  BOOLEAN                        GridScope                  = FALSE;
+  Grid                           *LocalGrid                 = NULL;
+  UINT16                         CurrentColumn              = 0;
+  UINT16                         CurrentRow                 = 0;
+  BOOLEAN                        FoundFirstGridSubtitle     = FALSE;
+  BOOLEAN                        RenderNextOneOfAsRadio     = FALSE;
+  UINT8                          NextRadioButtonOrientation = RADIO_BUTTON_GROUP_ORIENTATION_VERTICAL;
+  BOOLEAN                        RenderNextStringNumeric    = FALSE;
 
   // Define a canvas bounding rectangle that fills the form window.
   //
@@ -1135,7 +1136,12 @@ CreateFormControls (
           CurrentRow    = (UINT16)((DataPayload & 0xFFFF0000) >> 16);
           CurrentColumn = (UINT16)(DataPayload & 0x0000FFFF);
         } else if (CompareGuid (&RadioButtonGroupGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
-          RenderNextOneOfAsRadio = TRUE;
+          RenderNextOneOfAsRadio     = TRUE;
+          NextRadioButtonOrientation = *(UINT8 *)(&Statement->OpCode->OpCode + sizeof (EFI_IFR_GUID));
+          if (NextRadioButtonOrientation > RADIO_BUTTON_GROUP_ORIENTATION_HORIZONTAL) {
+            DEBUG ((DEBUG_WARN, "WARN [DE]: Unknown radio-button orientation %u; using vertical.\r\n", NextRadioButtonOrientation));
+            NextRadioButtonOrientation = RADIO_BUTTON_GROUP_ORIENTATION_VERTICAL;
+          }
         } else if (CompareGuid (&NumericEditBoxGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           RenderNextStringNumeric = TRUE;
         } else if (CompareGuid (&BitmapOpcodeGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
@@ -1472,8 +1478,13 @@ CreateFormControls (
             Flags |= UIT_LISTBOX_FLAGS_ALLOW_DELETE;
           }
         } else if (RenderNextOneOfAsRadio) {
-          Flags                 |= UIT_LISTBOX_FLAGS_RADIO;
-          RenderNextOneOfAsRadio = FALSE;
+          Flags |= UIT_LISTBOX_FLAGS_RADIO;
+          if (NextRadioButtonOrientation == RADIO_BUTTON_GROUP_ORIENTATION_HORIZONTAL) {
+            Flags |= UIT_LISTBOX_FLAGS_HORIZONTAL;
+          }
+
+          RenderNextOneOfAsRadio     = FALSE;
+          NextRadioButtonOrientation = RADIO_BUTTON_GROUP_ORIENTATION_VERTICAL;
         } else {
           Flags |= UIT_LISTBOX_FLAGS_DROPDOWN;
         }
@@ -1521,10 +1532,23 @@ CreateFormControls (
         //
         FontInfo.FontStyle = EFI_HII_FONT_STYLE_NORMAL;
         FontInfo.FontSize  = MsUiGetStandardFontHeight ();
-        ListWidth          = MsUiScaleByTheme (
-                               (EFI_IFR_ORDERED_LIST_OP == Statement->OpCode->OpCode) ? 1000 :
-                               ((Flags & UIT_LISTBOX_FLAGS_RADIO) ? 600 : 800)
-                               );
+        if (EFI_IFR_ORDERED_LIST_OP == Statement->OpCode->OpCode) {
+          ListWidth = MsUiScaleByTheme (1000);
+        } else if ((Flags & UIT_LISTBOX_FLAGS_RADIO) != 0) {
+          ListWidth = MsUiScaleByTheme (600);
+          if ((Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) != 0) {
+            if (GridScope) {
+              ListWidth = LocalGrid->m_GridCellWidth;
+            }
+
+            // Horizontal ListBox width is specified per cell. Share the available
+            // group width equally among every radio option.
+            ListWidth = MAX (ListWidth / OptionCount, 1);
+          }
+        } else {
+          ListWidth = MsUiScaleByTheme (800);
+        }
+
         ListBox  *LB = new_ListBox (
                          (GridScope ? 0 : (UINT32)MenuOption->Col),
                          (GridScope ? 0 : (UINT32)MenuOption->Row),
@@ -1547,7 +1571,7 @@ CreateFormControls (
           break;
         }
 
-        if ((Flags & UIT_LISTBOX_FLAGS_DROPDOWN) != 0) {
+        if ((Flags & (UIT_LISTBOX_FLAGS_DROPDOWN | UIT_LISTBOX_FLAGS_RADIO)) != 0) {
           Status = LB->SetSelectedCellIndex (LB, SelectedOptionIndex);
           ASSERT_EFI_ERROR (Status);
         }

@@ -1133,8 +1133,8 @@ Draw (
 
   this->m_State = NORMAL;
 
-  // If we received user keyboard input, process that here.  For a listbox, we only support <UP-ARROW>,
-  // <DOWN-ARROW>, <ENTER>, and <SPACE>.
+  // If we received user keyboard input, process that here. Vertical lists use up/down;
+  // horizontal radio lists use left/right. Enter and Space select the highlighted cell.
   //
   if (SWM_INPUT_TYPE_KEY == pInputState->InputType) {
     EFI_KEY_DATA  *pKey = &pInputState->State.KeyState;
@@ -1226,14 +1226,18 @@ Draw (
 
       Context       = this->m_pSelectionContext;
       this->m_State = SELECT;
-    } else if (SCAN_DOWN == pKey->Key.ScanCode) {
-      // Move cell selection to the next cell, stopping at the end of the list of cells.
+    } else if (((this->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) && (SCAN_RIGHT == pKey->Key.ScanCode)) ||
+               (!(this->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) && (SCAN_DOWN == pKey->Key.ScanCode)))
+    {
+      // Move cell selection forward, stopping at the end of the list of cells.
       this->m_HighlightedCell++;
       if (this->m_HighlightedCell >= this->m_NumberOfCells) {
         this->m_HighlightedCell = (this->m_NumberOfCells - 1);
       }
-    } else if (SCAN_UP == pKey->Key.ScanCode) {
-      // Move cell selection to the cell above, stopping at the start of the list of cells.
+    } else if (((this->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) && (SCAN_LEFT == pKey->Key.ScanCode)) ||
+               (!(this->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) && (SCAN_UP == pKey->Key.ScanCode)))
+    {
+      // Move cell selection backward, stopping at the start of the list of cells.
       if (this->m_HighlightedCell > 0) {
         this->m_HighlightedCell--;
       }
@@ -1305,6 +1309,8 @@ Draw (
             this->m_SelectedCell = Index;
             if (LocationTrashcan == this->m_CaptureLocation) {
               this->m_LastAction = LB_ACTION_DELETE;
+            } else if ((this->m_Flags & UIT_LISTBOX_FLAGS_RADIO) != 0) {
+              this->m_LastAction = LB_ACTION_SELECT;
             } else {
               this->m_LastAction = LB_ACTION_TOGGLE;
             }
@@ -1561,6 +1567,7 @@ Ctor (
   UINT32    MaxGlyphDescent;
   UINT32    CheckBoxHitAreaWidth = 0;
   UINT32    TrashcanHitAreaWidth = 0;
+  BOOLEAN   Horizontal;
 
   // Initialize variables.
   //
@@ -1597,12 +1604,14 @@ Ctor (
   for (this->m_NumberOfCells = 0; CellData[this->m_NumberOfCells].CellText != NULL; this->m_NumberOfCells++) {
   }
 
+  Horizontal = (BOOLEAN)((this->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) != 0);
+
   SWM_RECT_INIT2 (
     this->m_ListBoxBounds,
     CellBox.Left,
     CellBox.Top,
-    SWM_RECT_WIDTH (CellBox),
-    ((this->m_Flags & UIT_LISTBOX_FLAGS_DROPDOWN) ? SWM_RECT_HEIGHT (CellBox) : (SWM_RECT_HEIGHT (CellBox) * this->m_NumberOfCells))
+    Horizontal ? (SWM_RECT_WIDTH (CellBox) * this->m_NumberOfCells) : SWM_RECT_WIDTH (CellBox),
+    ((this->m_Flags & UIT_LISTBOX_FLAGS_DROPDOWN) || Horizontal) ? SWM_RECT_HEIGHT (CellBox) : (SWM_RECT_HEIGHT (CellBox) * this->m_NumberOfCells)
     );
 
   this->m_pCells = AllocateZeroPool (this->m_NumberOfCells * sizeof (CellDisplayInfo));
@@ -1698,8 +1707,13 @@ Ctor (
 
     // Increment to the next cell position.
     //
-    Rect.Top    += SWM_RECT_HEIGHT (CellBox);
-    Rect.Bottom += SWM_RECT_HEIGHT (CellBox);
+    if (Horizontal) {
+      Rect.Left  += SWM_RECT_WIDTH (CellBox);
+      Rect.Right += SWM_RECT_WIDTH (CellBox);
+    } else {
+      Rect.Top    += SWM_RECT_HEIGHT (CellBox);
+      Rect.Bottom += SWM_RECT_HEIGHT (CellBox);
+    }
   }
 
   // Member Variables
@@ -1807,6 +1821,12 @@ new_ListBox (
       ((Flags & (UIT_LISTBOX_FLAGS_ORDERED_LIST |
                  UIT_LISTBOX_FLAGS_ALLOW_DELETE |
                  UIT_LISTBOX_FLAGS_CHECKBOX)) != 0))
+  {
+    return NULL;
+  }
+
+  if (((Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) != 0) &&
+      ((Flags & UIT_LISTBOX_FLAGS_RADIO) == 0))
   {
     return NULL;
   }

@@ -14,7 +14,8 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 // DROPDOWN and RADIO are single-selection presentation modes. They cannot be
 // combined with each other or with the ordered-list, checkbox, or delete
 // modes. RADIO renders one choice indicator per cell and supports any number
-// of entries in CellData.
+// of entries in CellData. HORIZONTAL lays radio cells out from left to right;
+// vertical layout remains the default.
 //
 
 // ListBox option flags.
@@ -24,6 +25,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #define UIT_LISTBOX_FLAGS_CHECKBOX      0x00000004
 #define UIT_LISTBOX_FLAGS_DROPDOWN      0x00000008
 #define UIT_LISTBOX_FLAGS_RADIO         0x00000010
+#define UIT_LISTBOX_FLAGS_HORIZONTAL    0x00000020
 
 // PUBLIC: ListBox cell data.
 //
