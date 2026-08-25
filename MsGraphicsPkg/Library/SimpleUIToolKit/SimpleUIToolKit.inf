@@ -30,6 +30,7 @@
   ListBox.c
   ProgressBar.c
   SimpleUIToolKit.c
+  Slider.c
   ToggleSwitch.c
   Utilities.c
 
@@ -46,6 +47,7 @@
   MsUiThemeLib
   PcdLib
   FltUsedLib
+  PrintLib
 
 [Protocols]
   gMsOSKProtocolGuid

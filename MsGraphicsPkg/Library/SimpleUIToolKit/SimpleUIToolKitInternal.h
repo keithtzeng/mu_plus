@@ -18,6 +18,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #include <Library/MsUiThemeLib.h>
 #include <Library/MsColorTableLib.h>
 #include <Library/MathLib.h>
+#include <Library/PrintLib.h>
 
 #include <Protocol/GraphicsOutput.h>
 #include <Protocol/SimpleWindowManager.h>

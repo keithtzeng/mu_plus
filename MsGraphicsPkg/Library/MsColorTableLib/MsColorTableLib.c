@@ -108,6 +108,15 @@ MS_COLOR_TABLE  gMsColorTable = {
   .ToggleSwitchBackgroundColor    = MS_GRAPHICS_WHITE_COLOR,
   .ToggleSwitchCircleGrayoutColor = MS_GRAPHICS_MED_GRAY_1_COLOR,
 
+  //  Slider
+  .SliderBackgroundColor     = MS_GRAPHICS_WHITE_COLOR,
+  .SliderTrackColor          = MS_GRAPHICS_LIGHT_GRAY_3_COLOR,
+  .SliderFillColor           = MS_GRAPHICS_CYAN_COLOR,
+  .SliderThumbColor          = MS_GRAPHICS_DARK_GRAY_2_COLOR,
+  .SliderTextColor           = MS_GRAPHICS_BLACK_COLOR,
+  .SliderGrayoutColor        = MS_GRAPHICS_MED_GRAY_3_COLOR,
+  .SliderHighlightBoundColor = MS_GRAPHICS_BLACK_COLOR,
+
   //  Message Box
   .MessageBoxTextColor               = MS_GRAPHICS_WHITE_COLOR,
   .MessageBoxTitleBarTextColor       = MS_GRAPHICS_BLACK_COLOR,
@@ -309,6 +318,15 @@ ApplyDarkSettingsColorProfile (
   gMsColorTable.ToggleSwitchHighlightBGColor   = mDarkFocusColor;
   gMsColorTable.ToggleSwitchBackgroundColor    = mDarkCanvasColor;
   gMsColorTable.ToggleSwitchCircleGrayoutColor = mDarkMutedColor;
+
+  // Sliders.
+  gMsColorTable.SliderBackgroundColor     = mDarkCanvasColor;
+  gMsColorTable.SliderTrackColor          = mDarkDisabledColor;
+  gMsColorTable.SliderFillColor           = mDarkAccentColor;
+  gMsColorTable.SliderThumbColor          = mDarkTextColor;
+  gMsColorTable.SliderTextColor           = mDarkTextColor;
+  gMsColorTable.SliderGrayoutColor        = mDarkMutedColor;
+  gMsColorTable.SliderHighlightBoundColor = mDarkFocusColor;
 
   // General message boxes.
   gMsColorTable.MessageBoxTextColor               = mDarkTextColor;

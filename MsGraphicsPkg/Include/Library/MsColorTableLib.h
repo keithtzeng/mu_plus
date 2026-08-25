@@ -79,6 +79,15 @@ typedef struct MS_COLOR_TABLE_T_DEF {
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL    ToggleSwitchBackgroundColor;
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL    ToggleSwitchCircleGrayoutColor;
 
+  //  Slider
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    SliderBackgroundColor;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    SliderTrackColor;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    SliderFillColor;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    SliderThumbColor;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    SliderTextColor;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    SliderGrayoutColor;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL    SliderHighlightBoundColor;
+
   //  Message Box
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL    MessageBoxTextColor;
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL    MessageBoxTitleBarTextColor;

@@ -30,7 +30,8 @@ typedef enum {
   LABEL,
   LISTBOX,
   PROGRESSBAR,
-  TOGGLESWITCH
+  TOGGLESWITCH,
+  SLIDER
 } OBJECT_TYPE;
 
 // Control classes.
@@ -44,6 +45,7 @@ typedef enum {
 #include <UIToolKit/Label.h>
 #include <UIToolKit/ListBox.h>
 #include <UIToolKit/ProgressBar.h>
+#include <UIToolKit/Slider.h>
 #include <UIToolKit/ToggleSwitch.h>
 #include <UIToolKit/Utilities.h>
 
