@@ -2082,6 +2082,75 @@ Exit:
   return Status;
 }
 
+STATIC
+BOOLEAN
+HighlightedControlConsumesArrowKey (
+  IN Canvas  *FormCanvas,
+  IN UINT16  ScanCode
+  )
+{
+  ControlBase   *Control;
+  ListBox       *List;
+  ToggleSwitch  *Toggle;
+
+  if ((FormCanvas == NULL) || (FormCanvas->m_pCurrentHighlight == NULL)) {
+    return FALSE;
+  }
+
+  Control = (ControlBase *)FormCanvas->m_pCurrentHighlight->pControl;
+  if (Control == NULL) {
+    return FALSE;
+  }
+
+  if (Control->ControlType == TOGGLESWITCH) {
+    Toggle = (ToggleSwitch *)Control;
+    return (BOOLEAN)(((ScanCode == SCAN_LEFT) && Toggle->m_CurrentState) ||
+                     ((ScanCode == SCAN_RIGHT) && !Toggle->m_CurrentState));
+  }
+
+  if (Control->ControlType != LISTBOX) {
+    return FALSE;
+  }
+
+  List = (ListBox *)Control;
+  if ((List->m_Flags & UIT_LISTBOX_FLAGS_DROPDOWN) != 0) {
+    return (BOOLEAN)(List->m_DropDownExpanded &&
+                     ((ScanCode == SCAN_UP) || (ScanCode == SCAN_DOWN)));
+  }
+
+  if (List->m_HighlightedCell >= List->m_NumberOfCells) {
+    return FALSE;
+  }
+
+  if ((List->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) != 0) {
+    return (BOOLEAN)(((ScanCode == SCAN_LEFT) && (List->m_HighlightedCell > 0)) ||
+                     ((ScanCode == SCAN_RIGHT) &&
+                      (List->m_HighlightedCell < (List->m_NumberOfCells - 1))));
+  }
+
+  return (BOOLEAN)(((ScanCode == SCAN_UP) && (List->m_HighlightedCell > 0)) ||
+                   ((ScanCode == SCAN_DOWN) &&
+                    (List->m_HighlightedCell < (List->m_NumberOfCells - 1))));
+}
+
+STATIC
+EFI_STATUS
+MoveFormHighlight (
+  IN Canvas   *FormCanvas,
+  IN BOOLEAN  MoveNext
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = FormCanvas->MoveHighlight (FormCanvas, MoveNext);
+  if (Status == EFI_NOT_FOUND) {
+    // MoveHighlight clears focus at an edge. Restore the boundary control.
+    Status = FormCanvas->MoveHighlight (FormCanvas, !MoveNext);
+  }
+
+  return Status;
+}
+
 EFI_STATUS
 UiDisplayMenu (
   IN FORM_DISPLAY_ENGINE_FORM  *FormData
@@ -2257,6 +2326,56 @@ UiDisplayMenu (
     //
     if (EFI_ERROR (Status)) {
       continue;
+    }
+
+    // Directional navigation uses left/right to cross between the master frame
+    // and the form, and up/down to traverse controls in the active region.
+    // Compound controls keep the arrow keys that change their own value.
+    //
+    if (FixedPcdGetBool (PcdUiUseArrowKeyNavigation) &&
+        (SWM_INPUT_TYPE_KEY == InputState.InputType))
+    {
+      EFI_KEY_DATA  *ArrowKey;
+      UINT16        ScanCode;
+      BOOLEAN       ArrowHandled;
+
+      ArrowKey     = &InputState.State.KeyState;
+      ScanCode     = ArrowKey->Key.ScanCode;
+      ArrowHandled = FALSE;
+
+      if (!FormHasKeyFocus && (ScanCode == SCAN_RIGHT)) {
+        Status = MoveFormHighlight (FormCanvas, TRUE);
+        if (!EFI_ERROR (Status)) {
+          FormHasKeyFocus                              = TRUE;
+          MasterFrameSharedState->ShowTopMenuHighlight = FALSE;
+          ArrowHandled                                 = TRUE;
+        }
+      } else if (FormHasKeyFocus &&
+                 ((ScanCode == SCAN_UP) || (ScanCode == SCAN_DOWN) ||
+                  (ScanCode == SCAN_LEFT) || (ScanCode == SCAN_RIGHT)) &&
+                 !HighlightedControlConsumesArrowKey (FormCanvas, ScanCode))
+      {
+        if (ScanCode == SCAN_LEFT) {
+          FormCanvas->ClearHighlight (FormCanvas);
+          FormHasKeyFocus                              = FALSE;
+          MasterFrameSharedState->ShowTopMenuHighlight = TRUE;
+          gUserInput->Action                           = BROWSER_ACTION_FORM_EXIT;
+        } else {
+          Status = MoveFormHighlight (
+                     FormCanvas,
+                     (BOOLEAN)((ScanCode == SCAN_DOWN) || (ScanCode == SCAN_RIGHT))
+                     );
+        }
+
+        ArrowHandled = TRUE;
+      }
+
+      if (ArrowHandled) {
+        MasterFrameSharedState->NotificationType = REDRAW;
+        CopyMem (&MasterFrameSharedState->InputState, &InputState, sizeof (SWM_INPUT_STATE));
+        gBS->SignalEvent (mMasterFrameNotifyEvent);
+        continue;
+      }
     }
 
     // Check whether the event should be forwarded to the Master Frame instead of the form canvas.

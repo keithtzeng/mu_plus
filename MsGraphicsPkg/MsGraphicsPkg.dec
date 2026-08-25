@@ -137,6 +137,9 @@
   ## Selects the shared color-table profile. 0 = default, 1 = dark settings.
   gMsGraphicsPkgTokenSpaceGuid.PcdMsColorTableStyle|0|UINT8|0x40000189
 
+  ## Enables directional-key focus traversal between the master frame and form controls.
+  gMsGraphicsPkgTokenSpaceGuid.PcdUiUseArrowKeyNavigation|FALSE|BOOLEAN|0x4000018A
+
 [PcdsFixedAtBuild, PcdsPatchableInModule]
   ## Power Off Delay and Hold time.  Delay is how long to wait before prompting the user, and
   #  hold is how long to display the power down dialog before shutting down

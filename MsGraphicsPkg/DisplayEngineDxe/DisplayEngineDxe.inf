@@ -67,6 +67,7 @@
 
 [Pcd]
   gMsGraphicsPkgTokenSpaceGuid.PcdCurrentPointerState
+  gMsGraphicsPkgTokenSpaceGuid.PcdUiUseArrowKeyNavigation
 
 [UserExtensions.TianoCore."ExtraFiles"]
   DisplayEngineExtra.uni
