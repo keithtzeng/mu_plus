@@ -238,7 +238,8 @@ STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkSelectedColor = { .Blue = 0x50,
 STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkTextColor     = { .Blue = 0xF4, .Green = 0xF2, .Red = 0xF0, .Reserved = 0xFF };
 STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkMutedColor    = { .Blue = 0xBA, .Green = 0xB4, .Red = 0xAE, .Reserved = 0xFF };
 STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkDisabledColor = { .Blue = 0x75, .Green = 0x6D, .Red = 0x65, .Reserved = 0xFF };
-STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkAccentColor   = { .Blue = 0x4B, .Green = 0xF2, .Red = 0x8C, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkAccentColor   = { .Blue = 0x93, .Green = 0x8A, .Red = 0x7F, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkFocusColor    = { .Blue = 0xE2, .Green = 0xDD, .Red = 0xD8, .Reserved = 0xFF };
 STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkDangerColor   = { .Blue = 0x68, .Green = 0x65, .Red = 0xE8, .Reserved = 0xFF };
 
 STATIC
@@ -259,7 +260,7 @@ ApplyDarkSettingsColorProfile (
   gMsColorTable.ListBoxHoverColor                   = mDarkHoverColor;
   gMsColorTable.ListBoxSelectColor                  = mDarkSelectedColor;
   gMsColorTable.ListBoxGrayoutColor                 = mDarkPanelColor;
-  gMsColorTable.ListBoxHighlightBoundColor          = mDarkAccentColor;
+  gMsColorTable.ListBoxHighlightBoundColor          = mDarkFocusColor;
   gMsColorTable.ListBoxSelectFGColor                = mDarkTextColor;
   gMsColorTable.ListBoxNormalFGColor                = mDarkTextColor;
   gMsColorTable.ListBoxGrayoutFGColor               = mDarkMutedColor;
@@ -278,7 +279,7 @@ ApplyDarkSettingsColorProfile (
   gMsColorTable.EditBoxTextColor           = mDarkTextColor;
   gMsColorTable.EditBoxTextGrayoutColor    = mDarkMutedColor;
   gMsColorTable.EditBoxHighlightBGColor    = mDarkHoverColor;
-  gMsColorTable.EditBoxHighlightBoundColor = mDarkAccentColor;
+  gMsColorTable.EditBoxHighlightBoundColor = mDarkFocusColor;
   gMsColorTable.EditBoxWaterMarkFGColor    = mDarkMutedColor;
 
   // Buttons and links.
@@ -289,7 +290,7 @@ ApplyDarkSettingsColorProfile (
   gMsColorTable.ButtonRingColor           = mDarkSurfaceColor;
   gMsColorTable.ButtonTextNormalColor     = mDarkTextColor;
   gMsColorTable.ButtonTextSelectColor     = mDarkTextColor;
-  gMsColorTable.ButtonHighlightBoundColor = mDarkAccentColor;
+  gMsColorTable.ButtonHighlightBoundColor = mDarkFocusColor;
   gMsColorTable.ButtonLinkNormalColor     = mDarkCanvasColor;
   gMsColorTable.ButtonLinkHoverColor      = mDarkHoverColor;
   gMsColorTable.ButtonLinkSelectColor     = mDarkSelectedColor;
@@ -305,7 +306,7 @@ ApplyDarkSettingsColorProfile (
   gMsColorTable.ToggleSwitchGrayoutColor       = mDarkPanelColor;
   gMsColorTable.ToggleSwitchTextFGColor        = mDarkTextColor;
   gMsColorTable.ToggleSwitchTextBGColor        = mDarkCanvasColor;
-  gMsColorTable.ToggleSwitchHighlightBGColor   = mDarkAccentColor;
+  gMsColorTable.ToggleSwitchHighlightBGColor   = mDarkFocusColor;
   gMsColorTable.ToggleSwitchBackgroundColor    = mDarkCanvasColor;
   gMsColorTable.ToggleSwitchCircleGrayoutColor = mDarkMutedColor;
 
