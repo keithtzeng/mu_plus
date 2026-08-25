@@ -13,6 +13,14 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #define EMBEDDED_CHECKBOX  ((UINT8) 0x80)
 #define EMBEDDED_DELETE    ((UINT8) 0x40)
 
+// Prefix a one-of question with this GUID opcode to render it as an extensible
+// radio-button group instead of the default drop-down list. The option list
+// supplies the radio labels and values.
+#define RADIO_BUTTON_GROUP_OPCODE_GUID                                  \
+  {                                                                    \
+    0xf28a9cc6, 0x2e0c, 0x4f1e, { 0x8f, 0x6d, 0x19, 0xb8, 0xa3, 0xa9, 0x64, 0x5c }  \
+  }
+
 // The input/output value of a UINT32 value array when the EMBEDDED extensions are use does the following:
 // -- The low 16 bits represent the boot option value for the menu item
 // -- On input, the CHECKBOX_VALUE is the LOAD_OPTION_ACTIVE bit.

@@ -838,9 +838,10 @@ CalculateGridSize (
     Statement  = MenuOption->ThisTag;
 
     switch (Statement->OpCode->OpCode) {
-      case EFI_IFR_CHECKBOX_OP:     // Button.
-      case EFI_IFR_STRING_OP:       // Edit Box.
-        Column++;                   // *** Fall through to the next case group (checkboxes and edit boxes two columns).
+      case EFI_IFR_CHECKBOX_OP:     // Toggle switch.
+      case EFI_IFR_STRING_OP:       // Edit box.
+      case EFI_IFR_ONE_OF_OP:       // Drop-down or radio group.
+        Column++;                   // Fall through: these controls use a label and input column.
       case EFI_IFR_ACTION_OP:       // Button.
       case EFI_IFR_REF_OP:          // Form Goto.
       case EFI_IFR_TEXT_OP:         // Text.
@@ -918,6 +919,7 @@ CreateFormControls (
   UINT16                         CurrentColumn          = 0;
   UINT16                         CurrentRow             = 0;
   BOOLEAN                        FoundFirstGridSubtitle = FALSE;
+  BOOLEAN                        RenderNextOneOfAsRadio = FALSE;
 
   // Define a canvas bounding rectangle that fills the form window.
   //
@@ -1030,6 +1032,7 @@ CreateFormControls (
         EFI_GUID  GridEndOpcodeGuid        = GRID_END_OPCODE_GUID;
         EFI_GUID  GridSelectCellOpcodeGuid = GRID_SELECT_CELL_OPCODE_GUID;
         EFI_GUID  BitmapOpcodeGuid         = BITMAP_OPCODE_GUID;
+        EFI_GUID  RadioButtonGroupGuid     = RADIO_BUTTON_GROUP_OPCODE_GUID;
 
         // Check whether this is a UI Grid Start opcode.
         //
@@ -1129,6 +1132,8 @@ CreateFormControls (
 
           CurrentRow    = (UINT16)((DataPayload & 0xFFFF0000) >> 16);
           CurrentColumn = (UINT16)(DataPayload & 0x0000FFFF);
+        } else if (CompareGuid (&RadioButtonGroupGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
+          RenderNextOneOfAsRadio = TRUE;
         } else if (CompareGuid (&BitmapOpcodeGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           UINT8                          *BMPData    = NULL;
           UINTN                          BMPDataSize = 0;
@@ -1462,6 +1467,9 @@ CreateFormControls (
           if (((EFI_IFR_ORDERED_LIST *)Statement->OpCode)->Flags & EMBEDDED_DELETE) {
             Flags |= UIT_LISTBOX_FLAGS_ALLOW_DELETE;
           }
+        } else if (RenderNextOneOfAsRadio) {
+          Flags                 |= UIT_LISTBOX_FLAGS_RADIO;
+          RenderNextOneOfAsRadio = FALSE;
         } else {
           Flags |= UIT_LISTBOX_FLAGS_DROPDOWN;
         }
@@ -1509,7 +1517,10 @@ CreateFormControls (
         //
         FontInfo.FontStyle = EFI_HII_FONT_STYLE_NORMAL;
         FontInfo.FontSize  = MsUiGetStandardFontHeight ();
-        ListWidth          = MsUiScaleByTheme ((EFI_IFR_ORDERED_LIST_OP == Statement->OpCode->OpCode) ? 1000 : 800);
+        ListWidth          = MsUiScaleByTheme (
+                               (EFI_IFR_ORDERED_LIST_OP == Statement->OpCode->OpCode) ? 1000 :
+                               ((Flags & UIT_LISTBOX_FLAGS_RADIO) ? 600 : 800)
+                               );
         ListBox  *LB = new_ListBox (
                          (GridScope ? 0 : (UINT32)MenuOption->Col),
                          (GridScope ? 0 : (UINT32)MenuOption->Row),

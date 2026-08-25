@@ -13,6 +13,8 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #define UIT_LB_OUTER_BORDER_WIDTH           MsUiScaleByTheme(5)   // Number of pixels making up the listbox cell's outer border (highlight right offset).
 #define UIT_LB_CHECKBOX_OUTER_BORDER_WIDTH  MsUiScaleByTheme(2)   // Number of pixels making up the listbox cell's checkbox outer border (ring).
 #define UIT_LB_CHECKBOX_INNER_GAP_WIDTH     MsUiScaleByTheme(4)   // Number of pixels making up the listbox cell's checkbox inner gap (between check and outer border).
+#define UIT_LB_RADIO_OUTER_DIAMETER         MsUiScaleByTheme(36)  // Diameter of a radio-button choice indicator.
+#define UIT_LB_RADIO_INNER_GAP_WIDTH        MsUiScaleByTheme(5)   // Gap between the outer ring and selected dot.
 
 //////////////////////////////////////////////////////////////////////////////
 // Private
@@ -27,7 +29,7 @@ QueryPointerLocation (
 {
   SWM_RECT  *BoundingRect;
 
-  if (UIT_LISTBOX_FLAGS_CHECKBOX == (this->m_Flags & UIT_LISTBOX_FLAGS_CHECKBOX)) {
+  if ((this->m_Flags & (UIT_LISTBOX_FLAGS_CHECKBOX | UIT_LISTBOX_FLAGS_RADIO)) != 0) {
     BoundingRect = &this->m_pCells[Index].CellCheckBoxBounds;
     if ((pInputState->State.TouchState.CurrentX >= BoundingRect->Left) && (pInputState->State.TouchState.CurrentX <= BoundingRect->Right) &&
         (pInputState->State.TouchState.CurrentY >= BoundingRect->Top) && (pInputState->State.TouchState.CurrentY <= BoundingRect->Bottom))
@@ -145,6 +147,99 @@ RenderCellCheckBox (
   }
 
   return Status;
+}
+
+static
+VOID
+RenderFilledCircle (
+  IN UINT32                         OrigX,
+  IN UINT32                         OrigY,
+  IN UINT32                         Diameter,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *Color
+  )
+{
+  UINT32  Center;
+  UINT32  Radius;
+  UINT32  X;
+  UINT32  Y;
+  UINT32  DeltaY;
+
+  if ((Diameter == 0) || (Color == NULL)) {
+    return;
+  }
+
+  // Odd diameters keep every scanline inside the radius without special cases.
+  if ((Diameter & 1) == 0) {
+    Diameter--;
+  }
+
+  Center = Diameter / 2;
+  Radius = Diameter / 2;
+  for (Y = 0; Y < Diameter; Y++) {
+    DeltaY = (Y > Center) ? (Y - Center) : (Center - Y);
+    X      = Radius;
+    while (((X * X) + (DeltaY * DeltaY)) > (Radius * Radius)) {
+      X--;
+    }
+
+    mUITSWM->BltWindow (
+               mUITSWM,
+               mClientImageHandle,
+               Color,
+               EfiBltVideoFill,
+               0,
+               0,
+               OrigX + Center - X,
+               OrigY + Y,
+               (2 * X) + 1,
+               1,
+               0
+               );
+  }
+}
+
+static
+EFI_STATUS
+RenderCellRadioButton (
+  IN ListBox  *this,
+  IN UINT32   OrigX,
+  IN UINT32   OrigY,
+  IN UINT32   Diameter,
+  IN BOOLEAN  Selected
+  )
+{
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *IndicatorColor;
+  UINT32                         InnerDiameter;
+  UINT32                         SelectedDiameter;
+
+  IndicatorColor = (this->m_State == GRAYED) ?
+                   &gMsColorTable.ListBoxCheckBoxBoundGrayoutColor :
+                   &gMsColorTable.ListBoxHighlightBoundColor;
+
+  RenderFilledCircle (OrigX, OrigY, Diameter, IndicatorColor);
+
+  InnerDiameter = Diameter - (2 * UIT_LB_CHECKBOX_OUTER_BORDER_WIDTH);
+  RenderFilledCircle (
+    OrigX + UIT_LB_CHECKBOX_OUTER_BORDER_WIDTH,
+    OrigY + UIT_LB_CHECKBOX_OUTER_BORDER_WIDTH,
+    InnerDiameter,
+    &gMsColorTable.ListBoxCheckBoxBackgroundColor
+    );
+
+  if (Selected) {
+    SelectedDiameter = InnerDiameter - (2 * UIT_LB_RADIO_INNER_GAP_WIDTH);
+    IndicatorColor   = (this->m_State == GRAYED) ?
+                       &gMsColorTable.ListBoxCheckBoxSelectBGGrayoutColor :
+                       &gMsColorTable.ListBoxCheckBoxNormalBGGrayoutColor;
+    RenderFilledCircle (
+      OrigX + UIT_LB_CHECKBOX_OUTER_BORDER_WIDTH + UIT_LB_RADIO_INNER_GAP_WIDTH,
+      OrigY + UIT_LB_CHECKBOX_OUTER_BORDER_WIDTH + UIT_LB_RADIO_INNER_GAP_WIDTH,
+      SelectedDiameter,
+      IndicatorColor
+      );
+  }
+
+  return EFI_SUCCESS;
 }
 
 static
@@ -395,23 +490,37 @@ RenderCell (
     pCellRingColor
     );
 
-  // If the listbox was created with the checkbox option flag, draw a checkbox.
+  // If the listbox was created with a choice-indicator option flag, draw it.
   //
-  if ((this->m_Flags & UIT_LISTBOX_FLAGS_CHECKBOX) == UIT_LISTBOX_FLAGS_CHECKBOX) {
-    UINT32  CheckBoxHitAreaHeight = SWM_RECT_HEIGHT (pCell->CellCheckBoxBounds);
-    UINT32  CheckBoxHeight        = (CheckBoxHitAreaHeight / 3);        // TODO - 1/3 the height of a listbox cell?
-    UINT32  CheckBoxWidth         = CheckBoxHeight;
-    UINT32  CheckBoxOrigY         = (pCell->CellCheckBoxBounds.Top +  ((CheckBoxHitAreaHeight - CheckBoxHeight) / 2));
-    UINT32  CheckBoxOrigX         = (pCell->CellCheckBoxBounds.Left + ((CheckBoxHitAreaHeight - CheckBoxHeight) / 2));
+  if ((this->m_Flags & (UIT_LISTBOX_FLAGS_CHECKBOX | UIT_LISTBOX_FLAGS_RADIO)) != 0) {
+    UINT32  IndicatorHitAreaHeight = SWM_RECT_HEIGHT (pCell->CellCheckBoxBounds);
+    UINT32  IndicatorHeight;
+    UINT32  IndicatorOrigY;
+    UINT32  IndicatorOrigX;
 
-    RenderCellCheckBox (
-      this,
-      CheckBoxOrigX,
-      CheckBoxOrigY,
-      CheckBoxWidth,
-      CheckBoxHeight,
-      pCell->CheckboxSelected
-      );
+    IndicatorHeight = (this->m_Flags & UIT_LISTBOX_FLAGS_RADIO) ?
+                      UIT_LB_RADIO_OUTER_DIAMETER : (IndicatorHitAreaHeight / 3);
+    IndicatorOrigY = pCell->CellCheckBoxBounds.Top + ((IndicatorHitAreaHeight - IndicatorHeight) / 2);
+    IndicatorOrigX = pCell->CellCheckBoxBounds.Left + ((IndicatorHitAreaHeight - IndicatorHeight) / 2);
+
+    if ((this->m_Flags & UIT_LISTBOX_FLAGS_RADIO) != 0) {
+      RenderCellRadioButton (
+        this,
+        IndicatorOrigX,
+        IndicatorOrigY,
+        IndicatorHeight,
+        (BOOLEAN)(CellIndex == this->m_SelectedCell)
+        );
+    } else {
+      RenderCellCheckBox (
+        this,
+        IndicatorOrigX,
+        IndicatorOrigY,
+        IndicatorHeight,
+        IndicatorHeight,
+        pCell->CheckboxSelected
+        );
+    }
   }
 
   // If the listbox was created with the allow delete option flag, draw a trashcan
@@ -1041,9 +1150,11 @@ Draw (
       if (UIT_INVALID_SELECTION != this->m_SelectedCell) {
         // Indicate that the control is in a select state.
         //
-        this->m_LastAction = (UIT_LISTBOX_FLAGS_CHECKBOX == (this->m_Flags & UIT_LISTBOX_FLAGS_CHECKBOX) ? LB_ACTION_TOGGLE : LB_ACTION_NONE);
-        Context            = this->m_pSelectionContext;
-        this->m_State      = SELECT;
+        this->m_LastAction = (UIT_LISTBOX_FLAGS_CHECKBOX == (this->m_Flags & UIT_LISTBOX_FLAGS_CHECKBOX)) ?
+                             LB_ACTION_TOGGLE :
+                             ((this->m_Flags & UIT_LISTBOX_FLAGS_RADIO) ? LB_ACTION_SELECT : LB_ACTION_NONE);
+        Context       = this->m_pSelectionContext;
+        this->m_State = SELECT;
       }
     }
 
@@ -1515,9 +1626,9 @@ Ctor (
 
     CopyMem (&this->m_pCells[Index].CellBounds, &Rect, sizeof (SWM_RECT));
 
-    // If this is a checkbox type ListBox, compute the checkbox bounding rectangle.
+    // If this list box has a choice indicator, reserve its hit area.
     //
-    if (UIT_LISTBOX_FLAGS_CHECKBOX == (this->m_Flags & UIT_LISTBOX_FLAGS_CHECKBOX)) {
+    if ((this->m_Flags & (UIT_LISTBOX_FLAGS_CHECKBOX | UIT_LISTBOX_FLAGS_RADIO)) != 0) {
       SWM_RECT  *CellBounds = &this->m_pCells[Index].CellBounds;
 
       CheckBoxHitAreaWidth = SWM_RECT_HEIGHT (*CellBounds);
@@ -1684,6 +1795,15 @@ new_ListBox (
   }
 
   if (((Flags & UIT_LISTBOX_FLAGS_DROPDOWN) != 0) &&
+      ((Flags & (UIT_LISTBOX_FLAGS_ORDERED_LIST |
+                 UIT_LISTBOX_FLAGS_ALLOW_DELETE |
+                 UIT_LISTBOX_FLAGS_CHECKBOX |
+                 UIT_LISTBOX_FLAGS_RADIO)) != 0))
+  {
+    return NULL;
+  }
+
+  if (((Flags & UIT_LISTBOX_FLAGS_RADIO) != 0) &&
       ((Flags & (UIT_LISTBOX_FLAGS_ORDERED_LIST |
                  UIT_LISTBOX_FLAGS_ALLOW_DELETE |
                  UIT_LISTBOX_FLAGS_CHECKBOX)) != 0))
