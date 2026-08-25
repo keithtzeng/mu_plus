@@ -15,17 +15,19 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 // combined with each other or with the ordered-list, checkbox, or delete
 // modes. RADIO renders one choice indicator per cell and supports any number
 // of entries in CellData. HORIZONTAL lays radio cells out from left to right;
-// vertical layout remains the default.
+// vertical layout remains the default. SELECT_ON_NAVIGATION commits a new
+// highlighted cell immediately and reports SELECT without requiring Enter.
 //
 
 // ListBox option flags.
 //
-#define UIT_LISTBOX_FLAGS_ORDERED_LIST  0x00000001
-#define UIT_LISTBOX_FLAGS_ALLOW_DELETE  0x00000002
-#define UIT_LISTBOX_FLAGS_CHECKBOX      0x00000004
-#define UIT_LISTBOX_FLAGS_DROPDOWN      0x00000008
-#define UIT_LISTBOX_FLAGS_RADIO         0x00000010
-#define UIT_LISTBOX_FLAGS_HORIZONTAL    0x00000020
+#define UIT_LISTBOX_FLAGS_ORDERED_LIST          0x00000001
+#define UIT_LISTBOX_FLAGS_ALLOW_DELETE          0x00000002
+#define UIT_LISTBOX_FLAGS_CHECKBOX              0x00000004
+#define UIT_LISTBOX_FLAGS_DROPDOWN              0x00000008
+#define UIT_LISTBOX_FLAGS_RADIO                 0x00000010
+#define UIT_LISTBOX_FLAGS_HORIZONTAL            0x00000020
+#define UIT_LISTBOX_FLAGS_SELECT_ON_NAVIGATION  0x00000040
 
 // PUBLIC: ListBox cell data.
 //

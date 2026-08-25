@@ -1252,6 +1252,23 @@ Draw (
       }
     }
 
+    // Some navigation lists represent live views rather than deferred choices.
+    // Let their container react as soon as directional navigation changes cell.
+    //
+    if ((this->m_Flags & UIT_LISTBOX_FLAGS_SELECT_ON_NAVIGATION) &&
+        (((this->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) &&
+          ((SCAN_LEFT == pKey->Key.ScanCode) || (SCAN_RIGHT == pKey->Key.ScanCode))) ||
+         (!(this->m_Flags & UIT_LISTBOX_FLAGS_HORIZONTAL) &&
+          ((SCAN_UP == pKey->Key.ScanCode) || (SCAN_DOWN == pKey->Key.ScanCode)))) &&
+        (this->m_HighlightedCell < this->m_NumberOfCells) &&
+        (this->m_SelectedCell != this->m_HighlightedCell))
+    {
+      this->m_SelectedCell = this->m_HighlightedCell;
+      this->m_LastAction   = LB_ACTION_SELECT;
+      Context              = this->m_pSelectionContext;
+      this->m_State        = SELECT;
+    }
+
     // Render all cells to visually reflect their current state.
     //
     DEBUG ((DEBUG_INFO, "Listbox Draw 2- Sel=%d, this=%p, Highlight=%d, HighlightCel=%d, Num=%d\n", this->m_SelectedCell, this, (UINT32)DrawHighlight, this->m_HighlightedCell, this->m_NumberOfCells));
