@@ -134,6 +134,9 @@
   ## Keyboard-focus ring thickness before theme scaling. Must be at least 1.
   gMsGraphicsPkgTokenSpaceGuid.PcdUiFocusRingWidth|4|UINT8|0x40000188
 
+  ## Selects the shared color-table profile. 0 = default, 1 = dark settings.
+  gMsGraphicsPkgTokenSpaceGuid.PcdMsColorTableStyle|0|UINT8|0x40000189
+
 [PcdsFixedAtBuild, PcdsPatchableInModule]
   ## Power Off Delay and Hold time.  Delay is how long to wait before prompting the user, and
   #  hold is how long to display the power down dialog before shutting down

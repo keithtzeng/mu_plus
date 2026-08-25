@@ -11,6 +11,9 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #include <Protocol/GraphicsOutput.h>
 
+#define MS_COLOR_TABLE_STYLE_DEFAULT        0x00
+#define MS_COLOR_TABLE_STYLE_DARK_SETTINGS  0x01
+
 typedef struct MS_COLOR_TABLE_T_DEF {
   //// Color definitions per view
   //  Label

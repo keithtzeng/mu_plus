@@ -9,7 +9,9 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #include <Uefi.h>
 
 #include <Protocol/GraphicsOutput.h>
+#include <Library/DebugLib.h>
 #include <Library/MsColorTableLib.h>
+#include <Library/PcdLib.h>
 
 // Predefined colors
 #define MS_GRAPHICS_WHITE_COLOR   {.Blue = 0xFF, .Green = 0xFF, .Red = 0xFF, .Reserved = 0xFF}
@@ -227,3 +229,224 @@ MS_COLOR_TABLE  gMsColorTable = {
   .MasterFrameCellGrayoutColor = MS_GRAPHICS_LIGHT_GRAY_2_COLOR,
   .FormCanvasBackgroundColor   = MS_GRAPHICS_WHITE_COLOR
 };
+
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkCanvasColor   = { .Blue = 0x18, .Green = 0x13, .Red = 0x0E, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkPanelColor    = { .Blue = 0x2B, .Green = 0x27, .Red = 0x23, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkSurfaceColor  = { .Blue = 0x35, .Green = 0x31, .Red = 0x2C, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkHoverColor    = { .Blue = 0x42, .Green = 0x3D, .Red = 0x37, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkSelectedColor = { .Blue = 0x50, .Green = 0x4A, .Red = 0x43, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkTextColor     = { .Blue = 0xF4, .Green = 0xF2, .Red = 0xF0, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkMutedColor    = { .Blue = 0xBA, .Green = 0xB4, .Red = 0xAE, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkDisabledColor = { .Blue = 0x75, .Green = 0x6D, .Red = 0x65, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkAccentColor   = { .Blue = 0x4B, .Green = 0xF2, .Red = 0x8C, .Reserved = 0xFF };
+STATIC CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL  mDarkDangerColor   = { .Blue = 0x68, .Green = 0x65, .Red = 0xE8, .Reserved = 0xFF };
+
+STATIC
+VOID
+ApplyDarkSettingsColorProfile (
+  VOID
+  )
+{
+  // Labels and form content.
+  gMsColorTable.LabelTextNormalColor     = mDarkTextColor;
+  gMsColorTable.LabelTextLargeColor      = mDarkTextColor;
+  gMsColorTable.LabelTextRedColor        = mDarkDangerColor;
+  gMsColorTable.LabelTextGrayoutColor    = mDarkMutedColor;
+  gMsColorTable.LabelTextBackgroundColor = mDarkCanvasColor;
+
+  // Lists, drop-downs, and radio groups.
+  gMsColorTable.ListBoxNormalColor                  = mDarkSurfaceColor;
+  gMsColorTable.ListBoxHoverColor                   = mDarkHoverColor;
+  gMsColorTable.ListBoxSelectColor                  = mDarkSelectedColor;
+  gMsColorTable.ListBoxGrayoutColor                 = mDarkPanelColor;
+  gMsColorTable.ListBoxHighlightBoundColor          = mDarkAccentColor;
+  gMsColorTable.ListBoxSelectFGColor                = mDarkTextColor;
+  gMsColorTable.ListBoxNormalFGColor                = mDarkTextColor;
+  gMsColorTable.ListBoxGrayoutFGColor               = mDarkMutedColor;
+  gMsColorTable.ListBoxCheckBoxBackgroundColor      = mDarkCanvasColor;
+  gMsColorTable.ListBoxCheckBoxBoundGrayoutColor    = mDarkDisabledColor;
+  gMsColorTable.ListBoxCheckBoxSelectBGGrayoutColor = mDarkMutedColor;
+  gMsColorTable.ListBoxCheckBoxNormalBGGrayoutColor = mDarkAccentColor;
+  gMsColorTable.ListBoxTranshanGrayoutColor         = mDarkDisabledColor;
+  gMsColorTable.ListBoxTranshanSelectColor          = mDarkTextColor;
+  gMsColorTable.ListBoxTranshanNormalColor          = mDarkMutedColor;
+
+  // Text entry.
+  gMsColorTable.EditBoxNormalColor         = mDarkSurfaceColor;
+  gMsColorTable.EditBoxSelectColor         = mDarkSelectedColor;
+  gMsColorTable.EditBoxGrayoutColor        = mDarkPanelColor;
+  gMsColorTable.EditBoxTextColor           = mDarkTextColor;
+  gMsColorTable.EditBoxTextGrayoutColor    = mDarkMutedColor;
+  gMsColorTable.EditBoxHighlightBGColor    = mDarkHoverColor;
+  gMsColorTable.EditBoxHighlightBoundColor = mDarkAccentColor;
+  gMsColorTable.EditBoxWaterMarkFGColor    = mDarkMutedColor;
+
+  // Buttons and links.
+  gMsColorTable.ButtonNormalColor         = mDarkSurfaceColor;
+  gMsColorTable.ButtonHoverColor          = mDarkHoverColor;
+  gMsColorTable.ButtonSelectColor         = mDarkSelectedColor;
+  gMsColorTable.ButtonGrayoutColor        = mDarkPanelColor;
+  gMsColorTable.ButtonRingColor           = mDarkSurfaceColor;
+  gMsColorTable.ButtonTextNormalColor     = mDarkTextColor;
+  gMsColorTable.ButtonTextSelectColor     = mDarkTextColor;
+  gMsColorTable.ButtonHighlightBoundColor = mDarkAccentColor;
+  gMsColorTable.ButtonLinkNormalColor     = mDarkCanvasColor;
+  gMsColorTable.ButtonLinkHoverColor      = mDarkHoverColor;
+  gMsColorTable.ButtonLinkSelectColor     = mDarkSelectedColor;
+  gMsColorTable.ButtonLinkGrayoutColor    = mDarkPanelColor;
+  gMsColorTable.ButtonLinkRingColor       = mDarkCanvasColor;
+  gMsColorTable.ButtonLinkTextNormalColor = mDarkTextColor;
+  gMsColorTable.ButtonLinkTextSelectColor = mDarkTextColor;
+
+  // Toggle switches.
+  gMsColorTable.ToggleSwitchOnColor            = mDarkAccentColor;
+  gMsColorTable.ToggleSwitchOffColor           = mDarkDisabledColor;
+  gMsColorTable.ToggleSwitchHoverColor         = mDarkHoverColor;
+  gMsColorTable.ToggleSwitchGrayoutColor       = mDarkPanelColor;
+  gMsColorTable.ToggleSwitchTextFGColor        = mDarkTextColor;
+  gMsColorTable.ToggleSwitchTextBGColor        = mDarkCanvasColor;
+  gMsColorTable.ToggleSwitchHighlightBGColor   = mDarkAccentColor;
+  gMsColorTable.ToggleSwitchBackgroundColor    = mDarkCanvasColor;
+  gMsColorTable.ToggleSwitchCircleGrayoutColor = mDarkMutedColor;
+
+  // General message boxes.
+  gMsColorTable.MessageBoxTextColor               = mDarkTextColor;
+  gMsColorTable.MessageBoxTitleBarTextColor       = mDarkTextColor;
+  gMsColorTable.MessageBoxBackgroundColor         = mDarkSurfaceColor;
+  gMsColorTable.MessageBoxBackgroundAlert1Color   = mDarkDangerColor;
+  gMsColorTable.MessageBoxBackgroundAlert2Color   = mDarkSurfaceColor;
+  gMsColorTable.MessageBoxDialogFrameColor        = mDarkSelectedColor;
+  gMsColorTable.MessageBoxButtonHoverColor        = mDarkHoverColor;
+  gMsColorTable.MessageBoxButtonSelectColor       = mDarkSelectedColor;
+  gMsColorTable.MessageBoxButtonSelectAlert1Color = mDarkDangerColor;
+  gMsColorTable.MessageBoxButtonGrayoutColor      = mDarkPanelColor;
+  gMsColorTable.MessageBoxButtonRingColor         = mDarkSurfaceColor;
+  gMsColorTable.MessageBoxButtonTextColor         = mDarkTextColor;
+  gMsColorTable.MessageBoxButtonSelectTextColor   = mDarkTextColor;
+
+  // Password and user-authentication dialogs.
+  gMsColorTable.PasswordDialogTextColor               = mDarkTextColor;
+  gMsColorTable.PasswordDialogTitleBarTextColor       = mDarkTextColor;
+  gMsColorTable.PasswordDialogErrorTextColor          = mDarkDangerColor;
+  gMsColorTable.PasswordDialogEditBoxBackgroundColor  = mDarkSurfaceColor;
+  gMsColorTable.PasswordDialogEditBoxTextColor        = mDarkTextColor;
+  gMsColorTable.PasswordDialogEditBoxGrayoutColor     = mDarkPanelColor;
+  gMsColorTable.PasswordDialogEditBoxGrayoutTextColor = mDarkMutedColor;
+  gMsColorTable.PasswordDialogTextSelectColor         = mDarkAccentColor;
+  gMsColorTable.PasswordDialogBackGroundColor         = mDarkCanvasColor;
+  gMsColorTable.PasswordDialogFrameColor              = mDarkSelectedColor;
+  gMsColorTable.PasswordDialogButtonHoverColor        = mDarkHoverColor;
+  gMsColorTable.PasswordDialogButtonSelectColor       = mDarkSelectedColor;
+  gMsColorTable.PasswordDialogButtonGrayOutColor      = mDarkPanelColor;
+  gMsColorTable.PasswordDialogButtonRingColor         = mDarkSurfaceColor;
+  gMsColorTable.PasswordDialogButtonTextColor         = mDarkTextColor;
+  gMsColorTable.PasswordDialogButtonSelectTextColor   = mDarkTextColor;
+
+  gMsColorTable.UserAuthDialogTextColor             = mDarkTextColor;
+  gMsColorTable.UserAuthTitleBarTextColor           = mDarkTextColor;
+  gMsColorTable.UserAuthErrorTextColor              = mDarkDangerColor;
+  gMsColorTable.UserAuthEditBoxBackGroundColor      = mDarkSurfaceColor;
+  gMsColorTable.UserAuthEditBoxTextColor            = mDarkTextColor;
+  gMsColorTable.UserAuthEditBoxGrayOutColor         = mDarkPanelColor;
+  gMsColorTable.UserAuthEditBoxGrayOutTextColor     = mDarkMutedColor;
+  gMsColorTable.UserAuthDialogTextSelectColor       = mDarkAccentColor;
+  gMsColorTable.UserAuthDialogBackGroundColor       = mDarkCanvasColor;
+  gMsColorTable.UserAuthDialogFrameColor            = mDarkSelectedColor;
+  gMsColorTable.UserAuthDialogButtonHoverColor      = mDarkHoverColor;
+  gMsColorTable.UserAuthDialogButtonSelectColor     = mDarkSelectedColor;
+  gMsColorTable.UserAuthDialogButtonGrayOutColor    = mDarkPanelColor;
+  gMsColorTable.UserAuthDialogButtonRingColor       = mDarkSurfaceColor;
+  gMsColorTable.UserAuthDialogButtonTextColor       = mDarkTextColor;
+  gMsColorTable.UserAuthDialogButtonSelectTextColor = mDarkTextColor;
+
+  // Default and single-selection dialogs.
+  gMsColorTable.DefaultDialogTextColor             = mDarkTextColor;
+  gMsColorTable.DefaultTitleBarTextColor           = mDarkTextColor;
+  gMsColorTable.DefaultErrorTextColor              = mDarkDangerColor;
+  gMsColorTable.DefaultEditBoxBackGroundColor      = mDarkSurfaceColor;
+  gMsColorTable.DefaultEditBoxTextColor            = mDarkTextColor;
+  gMsColorTable.DefaultEditBoxGrayOutColor         = mDarkPanelColor;
+  gMsColorTable.DefaultEditBoxGrayOutTextColor     = mDarkMutedColor;
+  gMsColorTable.DefaultDialogTextSelectColor       = mDarkAccentColor;
+  gMsColorTable.DefaultDialogBackGroundColor       = mDarkCanvasColor;
+  gMsColorTable.DefaultDialogFrameColor            = mDarkSelectedColor;
+  gMsColorTable.DefaultDialogButtonHoverColor      = mDarkHoverColor;
+  gMsColorTable.DefaultDialogButtonSelectColor     = mDarkSelectedColor;
+  gMsColorTable.DefaultDialogButtonGrayOutColor    = mDarkPanelColor;
+  gMsColorTable.DefaultDialogButtonRingColor       = mDarkSurfaceColor;
+  gMsColorTable.DefaultDialogButtonTextColor       = mDarkTextColor;
+  gMsColorTable.DefaultDialogButtonSelectTextColor = mDarkTextColor;
+
+  gMsColorTable.SingleSelectDialogTextColor             = mDarkTextColor;
+  gMsColorTable.SingleSelectDialogTitleBarTextColor     = mDarkTextColor;
+  gMsColorTable.SingleSelectDialogDialogBackGroundColor = mDarkCanvasColor;
+  gMsColorTable.SingleSelectDialogDialogFrameColor      = mDarkSelectedColor;
+  gMsColorTable.SingleSelectDialogButtonHoverColor      = mDarkHoverColor;
+  gMsColorTable.SingleSelectDialogButtonSelectColor     = mDarkSelectedColor;
+  gMsColorTable.SingleSelectDialogButtonGrayoutColor    = mDarkPanelColor;
+  gMsColorTable.SingleSelectDialogButtonRingColor       = mDarkSurfaceColor;
+  gMsColorTable.SingleSelectDialogButtonTextColor       = mDarkTextColor;
+  gMsColorTable.SingleSelectDialogButtonSelectTextColor = mDarkTextColor;
+  gMsColorTable.SingleSelectDialogListBoxGreyoutColor   = mDarkPanelColor;
+
+  // On-screen keyboard.
+  gMsColorTable.KeyLabelColor                     = mDarkTextColor;
+  gMsColorTable.KeyShiftnNavFillColor             = mDarkSelectedColor;
+  gMsColorTable.KeyDefaultFillColor               = mDarkSurfaceColor;
+  gMsColorTable.KeyboardSizeChangeBackgroundColor = mDarkCanvasColor;
+  gMsColorTable.KeyboardDocknCloseForegroundColor = mDarkTextColor;
+  gMsColorTable.KeyboardDocknCloseBackgroundColor = mDarkCanvasColor;
+  gMsColorTable.KeyboardShiftStateKeyColor        = mDarkTextColor;
+  gMsColorTable.KeyboardShiftStateFGColor         = mDarkCanvasColor;
+  gMsColorTable.KeyboardShiftStateBGColor         = mDarkTextColor;
+  gMsColorTable.KeyboardCapsLockStateKeyColor     = mDarkAccentColor;
+  gMsColorTable.KeyboardCapsLockStateFGColor      = mDarkCanvasColor;
+  gMsColorTable.KeyboardCapsLockStateBGColor      = mDarkAccentColor;
+  gMsColorTable.KeyboardNumSymStateKeyColor       = mDarkAccentColor;
+  gMsColorTable.KeyboardNumSymStateFGColor        = mDarkDisabledColor;
+  gMsColorTable.KeyboardNumSymA0StateFGColor      = mDarkCanvasColor;
+  gMsColorTable.KeyboardNumSymA0StateBGColor      = mDarkAccentColor;
+  gMsColorTable.KeyboardFunctionStateKeyColor     = mDarkAccentColor;
+  gMsColorTable.KeyboardFunctionStateFGColor      = mDarkCanvasColor;
+  gMsColorTable.KeyboardFunctionStateBGColor      = mDarkAccentColor;
+  gMsColorTable.KeyboardSelectedStateKeyColor     = mDarkAccentColor;
+  gMsColorTable.KeyboardSelectedStateFGColor      = mDarkCanvasColor;
+  gMsColorTable.KeyboardSelectedStateBGColor      = mDarkAccentColor;
+
+  // Settings frame below the platform title bar.
+  gMsColorTable.MasterFrameBackgroundColor  = mDarkPanelColor;
+  gMsColorTable.MasterFrameCellNormalColor  = mDarkPanelColor;
+  gMsColorTable.MasterFrameCellHoverColor   = mDarkHoverColor;
+  gMsColorTable.MasterFrameCellSelectColor  = mDarkSelectedColor;
+  gMsColorTable.MasterFrameCellGrayoutColor = mDarkPanelColor;
+  gMsColorTable.FormCanvasBackgroundColor   = mDarkCanvasColor;
+}
+
+EFI_STATUS
+EFIAPI
+MsColorTableLibConstructor (
+  IN EFI_HANDLE        ImageHandle,
+  IN EFI_SYSTEM_TABLE  *SystemTable
+  )
+{
+  UINT8  ColorTableStyle;
+
+  (VOID)ImageHandle;
+  (VOID)SystemTable;
+
+  ColorTableStyle = FixedPcdGet8 (PcdMsColorTableStyle);
+  switch (ColorTableStyle) {
+    case MS_COLOR_TABLE_STYLE_DEFAULT:
+      break;
+
+    case MS_COLOR_TABLE_STYLE_DARK_SETTINGS:
+      ApplyDarkSettingsColorProfile ();
+      break;
+
+    default:
+      DEBUG ((DEBUG_WARN, "WARN [MsColorTableLib]: Unknown color-table style %u; using default.\n", ColorTableStyle));
+      break;
+  }
+
+  return EFI_SUCCESS;
+}
