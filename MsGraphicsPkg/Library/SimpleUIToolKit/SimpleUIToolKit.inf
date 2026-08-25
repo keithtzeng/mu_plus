@@ -54,5 +54,6 @@
 
 [Pcd]
   gMsGraphicsPkgTokenSpaceGuid.PcdMsGopOverrideProtocolGuid
+  gMsGraphicsPkgTokenSpaceGuid.PcdUiFocusRingWidth
 
 [BuildOptions]

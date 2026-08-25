@@ -9,7 +9,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #include "SimpleUIToolKitInternal.h"
 
-#define UIT_LB_HIGHLIGHT_RING_WIDTH         MsUiScaleByTheme(4)   // Number of pixels making up the listbox cell's highlight ring.
+#define UIT_LB_HIGHLIGHT_RING_WIDTH         MsUiScaleByTheme (MAX (FixedPcdGet8 (PcdUiFocusRingWidth), 1))
 #define UIT_LB_OUTER_BORDER_WIDTH           MsUiScaleByTheme(5)   // Number of pixels making up the listbox cell's outer border (highlight right offset).
 #define UIT_LB_CHECKBOX_OUTER_BORDER_WIDTH  MsUiScaleByTheme(2)   // Number of pixels making up the listbox cell's checkbox outer border (ring).
 #define UIT_LB_CHECKBOX_INNER_GAP_WIDTH     MsUiScaleByTheme(4)   // Number of pixels making up the listbox cell's checkbox inner gap (between check and outer border).

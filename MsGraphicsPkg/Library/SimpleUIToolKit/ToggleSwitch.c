@@ -9,7 +9,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #include "SimpleUIToolKitInternal.h"
 
-#define UIT_TS_HIGHLIGHT_RING_WIDTH  MsUiScaleByTheme(4)      // Number of pixels making up the toggle switch's highlight outer border (ring).
+#define UIT_TS_HIGHLIGHT_RING_WIDTH  MsUiScaleByTheme (MAX (FixedPcdGet8 (PcdUiFocusRingWidth), 1))
 #define UIT_TS_HIGHTLIGHT_GAP_WIDTH  MsUiScaleByTheme(5)      // Number of pixels making up the gap between the switch and its highlight ring.
 #define UIT_TS_OUTER_BORDER_WIDTH    MsUiScaleByTheme(6)      // Number of pixels making up the switch's outer border.
 #define UIT_TS_INNER_GAP_WIDTH       MsUiScaleByTheme(6)      // Number of pixels between the outer border and inner switch "bullet".

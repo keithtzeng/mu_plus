@@ -13,7 +13,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #define UIT_EDITBOX_HORIZONTAL_PADDING  MsUiScaleByTheme(30)          // 30 pixels - padding at beginning and end of text.
 #define UIT_EDITBOX_VERTICAL_PADDING    MsUiScaleByTheme(20)          // 20 pixels - padding on top and bottom of text.
-#define UIT_E_HIGHLIGHT_RING_WIDTH      MsUiScaleByTheme(4)           // Number of pixels making up the EditBox's highlight ring.
+#define UIT_E_HIGHLIGHT_RING_WIDTH      MsUiScaleByTheme (MAX (FixedPcdGet8 (PcdUiFocusRingWidth), 1))
 
 static MS_ONSCREEN_KEYBOARD_PROTOCOL  *mOSKProtocol = NULL;
 

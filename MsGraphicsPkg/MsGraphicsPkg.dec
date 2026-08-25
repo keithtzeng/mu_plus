@@ -131,6 +131,9 @@
   #  no theme guid hob is inserted into the HOB list.  This is for system that do not use PPI
   gMsGraphicsPkgTokenSpaceGuid.PcdUiThemeInDxe|FALSE|BOOLEAN|0x40000015
 
+  ## Keyboard-focus ring thickness before theme scaling. Must be at least 1.
+  gMsGraphicsPkgTokenSpaceGuid.PcdUiFocusRingWidth|4|UINT8|0x40000188
+
 [PcdsFixedAtBuild, PcdsPatchableInModule]
   ## Power Off Delay and Hold time.  Delay is how long to wait before prompting the user, and
   #  hold is how long to display the power down dialog before shutting down

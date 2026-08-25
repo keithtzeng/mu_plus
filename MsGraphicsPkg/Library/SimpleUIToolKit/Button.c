@@ -9,7 +9,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #include "SimpleUIToolKitInternal.h"
 
-#define UIT_B_HIGHLIGHT_RING_WIDTH  MsUiScaleByTheme(4)           // Number of pixels making up the button's highlight ring.
+#define UIT_B_HIGHLIGHT_RING_WIDTH  MsUiScaleByTheme (MAX (FixedPcdGet8 (PcdUiFocusRingWidth), 1))
 #define UIT_B_OUTER_BORDER_WIDTH    MsUiScaleByTheme(5)           // Number of pixels making up the buttons outer border.
 
 //////////////////////////////////////////////////////////////////////////////
