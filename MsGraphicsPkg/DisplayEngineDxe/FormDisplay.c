@@ -831,16 +831,31 @@ CalculateGridSize (
 
   // Use a temporary link pointer so we don't lose track of the original position, move to the next link node.
   //
-  BOOLEAN  FoundEndOpCode = FALSE;
+  BOOLEAN  FoundEndOpCode             = FALSE;
+  BOOLEAN  RenderNextQuestionAsSlider = FALSE;
 
   while (!IsNull (&gMenuOption, Link) && FALSE == FoundEndOpCode) {
     MenuOption = MENU_OPTION_FROM_LINK (Link);
     Statement  = MenuOption->ThisTag;
 
     switch (Statement->OpCode->OpCode) {
+      case EFI_IFR_NUMERIC_OP:
+        if (RenderNextQuestionAsSlider) {
+          Column += 2;
+          if (Column > MaxColumns) {
+            MaxColumns = Column;
+          }
+        }
+
+        RenderNextQuestionAsSlider = FALSE;
+        break;
+
+      case EFI_IFR_ONE_OF_OP:       // Drop-down, radio group, or slider.
+        RenderNextQuestionAsSlider = FALSE;
+      // Fall through: one-of controls use a label and input column.
+
       case EFI_IFR_CHECKBOX_OP:     // Toggle switch.
       case EFI_IFR_STRING_OP:       // Edit box.
-      case EFI_IFR_ONE_OF_OP:       // Drop-down or radio group.
         Column++;                   // Fall through: these controls use a label and input column.
       case EFI_IFR_ACTION_OP:       // Button.
       case EFI_IFR_REF_OP:          // Form Goto.
@@ -859,9 +874,12 @@ CalculateGridSize (
       {
         EFI_GUID  GridEndGuid        = GRID_END_OPCODE_GUID;
         EFI_GUID  GridSelectCellGuid = GRID_SELECT_CELL_OPCODE_GUID;
+        EFI_GUID  SliderControlGuid  = SLIDER_CONTROL_OPCODE_GUID;
 
         if (CompareGuid (&GridEndGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           FoundEndOpCode = TRUE;
+        } else if (CompareGuid (&SliderControlGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
+          RenderNextQuestionAsSlider = TRUE;
         } else if (CompareGuid (&GridSelectCellGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           // Allow for sparsely populated grids by location.  Account for the specific cell requested.
           UINT32  GridRowColumn = *(UINT32 *)(&Statement->OpCode->OpCode + sizeof (EFI_IFR_GUID));
@@ -898,6 +916,171 @@ CalculateGridSize (
   return Status;
 }
 
+STATIC
+UINT64
+GetIfrValueAsUint64 (
+  IN EFI_IFR_TYPE_VALUE  *Value,
+  IN UINT8               Type
+  )
+{
+  switch (Type) {
+    case EFI_IFR_TYPE_BOOLEAN:
+      return Value->b;
+
+    case EFI_IFR_TYPE_NUM_SIZE_8:
+      return Value->u8;
+
+    case EFI_IFR_TYPE_NUM_SIZE_16:
+      return Value->u16;
+
+    case EFI_IFR_TYPE_NUM_SIZE_32:
+      return Value->u32;
+
+    case EFI_IFR_TYPE_NUM_SIZE_64:
+      return Value->u64;
+
+    default:
+      return 0;
+  }
+}
+
+STATIC
+EFI_STATUS
+GetNumericSliderValues (
+  IN  EFI_IFR_NUMERIC  *Numeric,
+  IN  EFI_HII_VALUE    *CurrentValue,
+  OUT UINT64           *Minimum,
+  OUT UINT64           *Maximum,
+  OUT UINT64           *Step,
+  OUT UINT64           *Value
+  )
+{
+  if ((Numeric == NULL) || (CurrentValue == NULL) || (Minimum == NULL) ||
+      (Maximum == NULL) || (Step == NULL) || (Value == NULL))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  // The reusable slider stores unsigned values.  Reject signed numeric
+  // questions so a negative minimum cannot be interpreted as a large UINT64.
+  //
+  if ((Numeric->Flags & EFI_IFR_DISPLAY) == EFI_IFR_DISPLAY_INT_DEC) {
+    return EFI_UNSUPPORTED;
+  }
+
+  switch (Numeric->Flags & EFI_IFR_NUMERIC_SIZE) {
+    case EFI_IFR_NUMERIC_SIZE_1:
+      *Minimum = Numeric->data.u8.MinValue;
+      *Maximum = Numeric->data.u8.MaxValue;
+      *Step    = Numeric->data.u8.Step;
+      *Value   = CurrentValue->Value.u8;
+      break;
+
+    case EFI_IFR_NUMERIC_SIZE_2:
+      *Minimum = Numeric->data.u16.MinValue;
+      *Maximum = Numeric->data.u16.MaxValue;
+      *Step    = Numeric->data.u16.Step;
+      *Value   = CurrentValue->Value.u16;
+      break;
+
+    case EFI_IFR_NUMERIC_SIZE_4:
+      *Minimum = Numeric->data.u32.MinValue;
+      *Maximum = Numeric->data.u32.MaxValue;
+      *Step    = Numeric->data.u32.Step;
+      *Value   = CurrentValue->Value.u32;
+      break;
+
+    case EFI_IFR_NUMERIC_SIZE_8:
+      *Minimum = Numeric->data.u64.MinValue;
+      *Maximum = Numeric->data.u64.MaxValue;
+      *Step    = Numeric->data.u64.Step;
+      *Value   = CurrentValue->Value.u64;
+      break;
+
+    default:
+      return EFI_UNSUPPORTED;
+  }
+
+  // A zero numeric step means the browser's default single-unit increment.
+  //
+  if (*Step == 0) {
+    *Step = 1;
+  }
+
+  return EFI_SUCCESS;
+}
+
+STATIC
+VOID
+InitializeSliderStyle (
+  OUT UIT_SLIDER_STYLE  *Style
+  )
+{
+  Style->BackgroundColor = gMsColorTable.SliderBackgroundColor;
+  Style->TrackColor      = gMsColorTable.SliderTrackColor;
+  Style->FillColor       = gMsColorTable.SliderFillColor;
+  Style->ThumbColor      = gMsColorTable.SliderThumbColor;
+  Style->TextColor       = gMsColorTable.SliderTextColor;
+  Style->GrayoutColor    = gMsColorTable.SliderGrayoutColor;
+  Style->HighlightColor  = gMsColorTable.SliderHighlightBoundColor;
+}
+
+STATIC
+EFI_STATUS
+AddSliderControl (
+  IN Canvas          *FormCanvas,
+  IN Grid            *CurrentGrid OPTIONAL,
+  IN BOOLEAN         GridScope,
+  IN UINT16          CurrentRow,
+  IN OUT UINT16      *CurrentColumn,
+  IN OUT UINT32      *NextOriginY,
+  IN UI_MENU_OPTION  *MenuOption,
+  IN Slider          *SliderControl
+  )
+{
+  EFI_STATUS  Status;
+  SWM_RECT    ControlRect;
+
+  if ((FormCanvas == NULL) || (CurrentColumn == NULL) || (NextOriginY == NULL) ||
+      (MenuOption == NULL) || (SliderControl == NULL) ||
+      (GridScope && (CurrentGrid == NULL)))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  MenuOption->BaseControl = &SliderControl->Base;
+  if (MenuOption->GrayOut) {
+    SliderControl->Base.SetControlState (SliderControl, GRAYED);
+  }
+
+  if (GridScope) {
+    Status = CurrentGrid->AddControl (
+                            CurrentGrid,
+                            TRUE,
+                            FALSE,
+                            CurrentRow,
+                            *CurrentColumn,
+                            SliderControl
+                            );
+    if (!EFI_ERROR (Status)) {
+      (*CurrentColumn)++;
+    }
+  } else {
+    Status = FormCanvas->AddControl (
+                           FormCanvas,
+                           TRUE,
+                           FALSE,
+                           SliderControl
+                           );
+    if (!EFI_ERROR (Status)) {
+      SliderControl->Base.GetControlBounds (SliderControl, &ControlRect);
+      *NextOriginY += SWM_RECT_HEIGHT (ControlRect);
+    }
+  }
+
+  return Status;
+}
+
 static
 EFI_STATUS
 CreateFormControls (
@@ -922,6 +1105,7 @@ CreateFormControls (
   BOOLEAN                        RenderNextOneOfAsRadio     = FALSE;
   UINT8                          NextRadioButtonOrientation = RADIO_BUTTON_GROUP_ORIENTATION_VERTICAL;
   BOOLEAN                        RenderNextStringNumeric    = FALSE;
+  BOOLEAN                        RenderNextQuestionAsSlider = FALSE;
 
   // Define a canvas bounding rectangle that fills the form window.
   //
@@ -1036,6 +1220,7 @@ CreateFormControls (
         EFI_GUID  BitmapOpcodeGuid         = BITMAP_OPCODE_GUID;
         EFI_GUID  RadioButtonGroupGuid     = RADIO_BUTTON_GROUP_OPCODE_GUID;
         EFI_GUID  NumericEditBoxGuid       = NUMERIC_EDIT_BOX_OPCODE_GUID;
+        EFI_GUID  SliderControlGuid        = SLIDER_CONTROL_OPCODE_GUID;
 
         // Check whether this is a UI Grid Start opcode.
         //
@@ -1144,6 +1329,8 @@ CreateFormControls (
           }
         } else if (CompareGuid (&NumericEditBoxGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           RenderNextStringNumeric = TRUE;
+        } else if (CompareGuid (&SliderControlGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
+          RenderNextQuestionAsSlider = TRUE;
         } else if (CompareGuid (&BitmapOpcodeGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           UINT8                          *BMPData    = NULL;
           UINTN                          BMPDataSize = 0;
@@ -1357,6 +1544,125 @@ CreateFormControls (
         break;
       }
 
+      case EFI_IFR_NUMERIC_OP:
+      {
+        EFI_IFR_NUMERIC   *Numeric;
+        UINT64            Minimum;
+        UINT64            Maximum;
+        UINT64            Step;
+        UINT64            InitialValue;
+        UINT32            SliderWidth;
+        UIT_SLIDER_STYLE  SliderStyle;
+        SWM_RECT          LabelRect;
+        Label             *L;
+        Slider            *S;
+
+        if (!RenderNextQuestionAsSlider) {
+          break;
+        }
+
+        RenderNextQuestionAsSlider = FALSE;
+        Numeric                    = (EFI_IFR_NUMERIC *)Statement->OpCode;
+        Status                     = GetNumericSliderValues (
+                                       Numeric,
+                                       &Statement->CurrentValue,
+                                       &Minimum,
+                                       &Maximum,
+                                       &Step,
+                                       &InitialValue
+                                       );
+        if (EFI_ERROR (Status)) {
+          break;
+        }
+
+        SWM_RECT_INIT (
+          LabelRect,
+          (GridScope ? 0 : (UINT32)MenuOption->Col),
+          (GridScope ? 0 : (UINT32)MenuOption->Row),
+          CanvasRightLimit,
+          CanvasBottomLimit
+          );
+        L = new_Label (
+              LabelRect.Left,
+              LabelRect.Top,
+              SWM_RECT_WIDTH (LabelRect),
+              SWM_RECT_HEIGHT (LabelRect),
+              &FontInfo,
+              MenuOption->GrayOut ? &gMsColorTable.LabelTextGrayoutColor : &gMsColorTable.LabelTextNormalColor,
+              &gMsColorTable.LabelTextBackgroundColor,
+              Description
+              );
+        if (L == NULL) {
+          Status = EFI_OUT_OF_RESOURCES;
+          break;
+        }
+
+        MenuOption->BaseControl = &L->Base;
+        if (GridScope) {
+          Status = LocalGrid->AddControl (
+                                LocalGrid,
+                                FALSE,
+                                FALSE,
+                                CurrentRow,
+                                CurrentColumn,
+                                L
+                                );
+          if (!EFI_ERROR (Status)) {
+            CurrentColumn++;
+          }
+        } else {
+          Status = LocalCanvas->AddControl (
+                                  LocalCanvas,
+                                  FALSE,
+                                  FALSE,
+                                  L
+                                  );
+          if (!EFI_ERROR (Status)) {
+            L->Base.GetControlBounds (L, &ControlRect);
+            OrigY          += SWM_RECT_HEIGHT (ControlRect) + MsUiScaleByTheme (40);
+            MenuOption->Row = OrigY;
+          }
+        }
+
+        if (EFI_ERROR (Status)) {
+          break;
+        }
+
+        InitializeSliderStyle (&SliderStyle);
+        FontInfo.FontStyle = EFI_HII_FONT_STYLE_NORMAL;
+        FontInfo.FontSize  = MsUiGetStandardFontHeight ();
+        SliderWidth        = GridScope ? LocalGrid->m_GridCellWidth : MsUiScaleByTheme (800);
+        S                  = new_SliderRange (
+                               (GridScope ? 0 : (UINT32)MenuOption->Col),
+                               (GridScope ? 0 : (UINT32)MenuOption->Row),
+                               SliderWidth,
+                               MsUiScaleByTheme (100),
+                               &FontInfo,
+                               &SliderStyle,
+                               Minimum,
+                               Maximum,
+                               Step,
+                               InitialValue,
+                               MenuOption
+                               );
+        if (S == NULL) {
+          Status = EFI_OUT_OF_RESOURCES;
+          break;
+        }
+
+        Status = AddSliderControl (
+                   LocalCanvas,
+                   LocalGrid,
+                   GridScope,
+                   CurrentRow,
+                   &CurrentColumn,
+                   &OrigY,
+                   MenuOption,
+                   S
+                   );
+        break;
+      }
+
       case EFI_IFR_ONE_OF_OP:           // Listbox.
       case EFI_IFR_ORDERED_LIST_OP:     // Ordered List.
       {
@@ -1373,6 +1679,11 @@ CreateFormControls (
 
         EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *TextColor = &gMsColorTable.LabelTextNormalColor;
         SWM_RECT                       LabelRect;
+
+        if (RenderNextQuestionAsSlider && (Statement->OpCode->OpCode != EFI_IFR_ONE_OF_OP)) {
+          DEBUG ((DEBUG_WARN, "%a: Slider GUID only supports numeric and one-of questions\n", __FUNCTION__));
+          RenderNextQuestionAsSlider = FALSE;
+        }
 
         SWM_RECT_INIT (
           LabelRect,
@@ -1457,6 +1768,72 @@ CreateFormControls (
         while (!IsNull (&Statement->OptionListHead, OLLink)) {
           OptionCount++;
           OLLink = GetNextNode (&Statement->OptionListHead, OLLink);
+        }
+
+        if (RenderNextQuestionAsSlider && (Statement->OpCode->OpCode == EFI_IFR_ONE_OF_OP)) {
+          UINT64            *SliderValues;
+          UINT64            InitialSliderValue;
+          UINT32            SliderWidth;
+          UINTN             SliderIndex;
+          UIT_SLIDER_STYLE  SliderStyle;
+          Slider            *S;
+
+          RenderNextQuestionAsSlider = FALSE;
+          SliderValues               = AllocateZeroPool (OptionCount * sizeof (UINT64));
+          if (SliderValues == NULL) {
+            Status = EFI_OUT_OF_RESOURCES;
+            break;
+          }
+
+          SliderIndex = 0;
+          OLLink      = GetFirstNode (&Statement->OptionListHead);
+          while (!IsNull (&Statement->OptionListHead, OLLink)) {
+            OneOfOption               = DISPLAY_QUESTION_OPTION_FROM_LINK (OLLink);
+            SliderValues[SliderIndex] = GetIfrValueAsUint64 (
+                                          &OneOfOption->OptionOpCode->Value,
+                                          OneOfOption->OptionOpCode->Type
+                                          );
+            SliderIndex++;
+            OLLink = GetNextNode (&Statement->OptionListHead, OLLink);
+          }
+
+          InitialSliderValue = GetIfrValueAsUint64 (
+                                 &Statement->CurrentValue.Value,
+                                 Statement->CurrentValue.Type
+                                 );
+          InitializeSliderStyle (&SliderStyle);
+          FontInfo.FontStyle = EFI_HII_FONT_STYLE_NORMAL;
+          FontInfo.FontSize  = MsUiGetStandardFontHeight ();
+          SliderWidth        = GridScope ? LocalGrid->m_GridCellWidth : MsUiScaleByTheme (800);
+          S                  = new_SliderValues (
+                                 (GridScope ? 0 : (UINT32)MenuOption->Col),
+                                 (GridScope ? 0 : (UINT32)MenuOption->Row),
+                                 SliderWidth,
+                                 MsUiScaleByTheme (100),
+                                 &FontInfo,
+                                 &SliderStyle,
+                                 SliderValues,
+                                 OptionCount,
+                                 InitialSliderValue,
+                                 MenuOption
+                                 );
+          FreePool (SliderValues);
+          if (S == NULL) {
+            Status = EFI_OUT_OF_RESOURCES;
+            break;
+          }
+
+          Status = AddSliderControl (
+                     LocalCanvas,
+                     LocalGrid,
+                     GridScope,
+                     CurrentRow,
+                     &CurrentColumn,
+                     &OrigY,
+                     MenuOption,
+                     S
+                     );
+          break;
         }
 
         // Allocate space for an array of pointers to the option strings.
@@ -2092,6 +2469,7 @@ HighlightedControlConsumesArrowKey (
   ControlBase   *Control;
   ListBox       *List;
   ToggleSwitch  *Toggle;
+  Slider        *SliderControl;
 
   if ((FormCanvas == NULL) || (FormCanvas->m_pCurrentHighlight == NULL)) {
     return FALSE;
@@ -2106,6 +2484,13 @@ HighlightedControlConsumesArrowKey (
     Toggle = (ToggleSwitch *)Control;
     return (BOOLEAN)(((ScanCode == SCAN_LEFT) && Toggle->m_CurrentState) ||
                      ((ScanCode == SCAN_RIGHT) && !Toggle->m_CurrentState));
+  }
+
+  if (Control->ControlType == SLIDER) {
+    SliderControl = (Slider *)Control;
+    return (BOOLEAN)(((ScanCode == SCAN_LEFT) && (SliderControl->m_CurrentIndex > 0)) ||
+                     ((ScanCode == SCAN_RIGHT) &&
+                      (SliderControl->m_CurrentIndex < (SliderControl->m_ValueCount - 1))));
   }
 
   if (Control->ControlType != LISTBOX) {
@@ -2607,58 +2992,102 @@ UiDisplayMenu (
           break;
         }
 
-        case EFI_IFR_ONE_OF_OP:
+        case EFI_IFR_NUMERIC_OP:
         {
-          // The user selected a cell in an ordered list.  Since the ordered list is a "tap to promote" style listbox, determine
-          // which cell was selected (and thus promoted in order) so we can mirror that in the options list.
-          //
-          ListBox  *LB = NULL;
+          ControlBase         *SelectedControl;
+          Slider              *SliderControl;
+          UINT64              SelectedValue;
+          EFI_IFR_TYPE_VALUE  TypedValue;
 
+          SelectedControl = NULL;
+          ZeroMem (&TypedValue, sizeof (TypedValue));
           Status = FormCanvas->GetSelectedControl (
                                  FormCanvas,
-                                 (VOID **)&LB
+                                 (VOID **)&SelectedControl
                                  );
-          // If the canvas gave us the selected control, we know it's a "tap to promote" listbox because of the "ordered list" opcode.
-          // Ask the listbox which cell was selected.  This is the cell that was promoted and we need to mirror the promotion in the
-          // menu options list.
-          //
-          if ((EFI_SUCCESS == Status) && (NULL != LB)) {
-            Status = LB->GetSelectedCellIndex (
-                           LB,
-                           &ReturnData
-                           );
-            // Process the current order.
-            //
-            if ((EFI_SUCCESS == Status) &&
-                (!IsListEmpty (&Statement->OptionListHead)))
-            {
-              UINT32                   OptionNumber = 0;
-              DISPLAY_QUESTION_OPTION  *OneOfOption;
-              LIST_ENTRY               *Current;
+          if (!EFI_ERROR (Status) && (SelectedControl != NULL) &&
+              (SelectedControl->ControlType == SLIDER))
+          {
+            SliderControl = (Slider *)SelectedControl;
+            Status        = SliderControl->GetCurrentValue (
+                                             SliderControl,
+                                             &SelectedValue
+                                             );
+            if (!EFI_ERROR (Status)) {
+              TypedValue.u64              = SelectedValue;
+              gUserInput->InputValue.Type = Statement->CurrentValue.Type;
+              SetValuesByType (
+                &gUserInput->InputValue.Value,
+                &TypedValue,
+                Statement->CurrentValue.Type
+                );
+              gUserInput->Action                       = 0;
+              gUserInput->SelectedStatement            = Statement;
+              MasterFrameSharedState->CloseFormRequest = TRUE;
+            }
+          }
 
-              Current = GetFirstNode (&Statement->OptionListHead);
-              while (!IsNull (&Statement->OptionListHead, Current)) {
-                if (OptionNumber == ReturnData.SelectedCell) {
-                  break;
-                }
+          break;
+        }
 
-                Current = GetNextNode (&Statement->OptionListHead, Current);
-                OptionNumber++;
+        case EFI_IFR_ONE_OF_OP:
+        {
+          ControlBase  *SelectedControl;
+          UINTN        SelectedIndex;
+
+          SelectedControl = NULL;
+          SelectedIndex   = 0;
+          Status          = FormCanvas->GetSelectedControl (
+                                          FormCanvas,
+                                          (VOID **)&SelectedControl
+                                          );
+          if (!EFI_ERROR (Status) && (SelectedControl != NULL)) {
+            if (SelectedControl->ControlType == LISTBOX) {
+              Status = ((ListBox *)SelectedControl)->GetSelectedCellIndex (
+                                                       (ListBox *)SelectedControl,
+                                                       &ReturnData
+                                                       );
+              SelectedIndex = ReturnData.SelectedCell;
+            } else if (SelectedControl->ControlType == SLIDER) {
+              Status = ((Slider *)SelectedControl)->GetCurrentIndex (
+                                                      (Slider *)SelectedControl,
+                                                      &SelectedIndex
+                                                      );
+            } else {
+              Status = EFI_UNSUPPORTED;
+            }
+          }
+
+          if (!EFI_ERROR (Status) && !IsListEmpty (&Statement->OptionListHead)) {
+            UINTN                    OptionNumber;
+            DISPLAY_QUESTION_OPTION  *OneOfOption;
+            LIST_ENTRY               *Current;
+            UINT8                    ValueType;
+
+            OptionNumber = 0;
+            Current      = GetFirstNode (&Statement->OptionListHead);
+            while (!IsNull (&Statement->OptionListHead, Current)) {
+              if (OptionNumber == SelectedIndex) {
+                break;
               }
 
-              if (!IsNull (&Statement->OptionListHead, Current)) {
-                OneOfOption = DISPLAY_QUESTION_OPTION_FROM_LINK (Current);
+              Current = GetNextNode (&Statement->OptionListHead, Current);
+              OptionNumber++;
+            }
 
-                UINT8  ValueType = OneOfOption->OptionOpCode->Type;
-                gUserInput->InputValue.Type = ValueType;
-                SetValuesByType (&gUserInput->InputValue.Value, &OneOfOption->OptionOpCode->Value, ValueType);
+            if (!IsNull (&Statement->OptionListHead, Current)) {
+              OneOfOption                 = DISPLAY_QUESTION_OPTION_FROM_LINK (Current);
+              ValueType                   = OneOfOption->OptionOpCode->Type;
+              gUserInput->InputValue.Type = ValueType;
+              SetValuesByType (
+                &gUserInput->InputValue.Value,
+                &OneOfOption->OptionOpCode->Value,
+                ValueType
+                );
 
-                gUserInput->Action            = 0;
-                gUserInput->SelectedStatement = Statement;
-                // Exit the input event processing loop to process the callback and save state.
-                //
-                MasterFrameSharedState->CloseFormRequest = TRUE;
-              }
+              gUserInput->Action                       = 0;
+              gUserInput->SelectedStatement            = Statement;
+              MasterFrameSharedState->CloseFormRequest = TRUE;
             }
           }
 

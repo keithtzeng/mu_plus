@@ -33,6 +33,14 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
     0xb725f545, 0x8861, 0x46a5, { 0xbd, 0x78, 0x8b, 0x2d, 0x72, 0xaf, 0x4c, 0x7e }  \
   }
 
+// Prefix an unsigned numeric or one-of question with this GUID opcode to
+// render it as a slider. Numeric questions supply minimum, maximum, and step
+// directly. One-of questions supply an ordered, explicit list of values.
+#define SLIDER_CONTROL_OPCODE_GUID                                      \
+  {                                                                    \
+    0xc14582aa, 0x6b01, 0x4d73, { 0x8c, 0x58, 0xe5, 0x7e, 0x16, 0x77, 0x43, 0xd3 }  \
+  }
+
 // The input/output value of a UINT32 value array when the EMBEDDED extensions are use does the following:
 // -- The low 16 bits represent the boot option value for the menu item
 // -- On input, the CHECKBOX_VALUE is the LOAD_OPTION_ACTIVE bit.
