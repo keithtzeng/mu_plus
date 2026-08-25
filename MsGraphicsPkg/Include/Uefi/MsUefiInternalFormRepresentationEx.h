@@ -21,6 +21,14 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
     0xf28a9cc6, 0x2e0c, 0x4f1e, { 0x8f, 0x6d, 0x19, 0xb8, 0xa3, 0xa9, 0x64, 0x5c }  \
   }
 
+// Prefix a string question with this GUID opcode to restrict its edit box to
+// unsigned decimal digits. The HII value remains a string so consumers can
+// choose the numeric range and conversion policy appropriate to the setting.
+#define NUMERIC_EDIT_BOX_OPCODE_GUID                                    \
+  {                                                                    \
+    0xb725f545, 0x8861, 0x46a5, { 0xbd, 0x78, 0x8b, 0x2d, 0x72, 0xaf, 0x4c, 0x7e }  \
+  }
+
 // The input/output value of a UINT32 value array when the EMBEDDED extensions are use does the following:
 // -- The low 16 bits represent the boot option value for the menu item
 // -- On input, the CHECKBOX_VALUE is the LOAD_OPTION_ACTIVE bit.

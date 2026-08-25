@@ -220,7 +220,11 @@ SetControlBounds (
   CopyMem (&this->m_EditBoxTextBounds, &Bounds, sizeof (SWM_RECT));
 
   // MaxDisplay Characters =  ((width of the full edibox) +  (AvgCharWidth -1) - (left and right padding)) / AvgCharWidth
-  this->m_MaxDisplayChars = (EditBoxWidth + (this->m_CharWidth - 1) - (2 * UIT_EDITBOX_HORIZONTAL_PADDING)) / this->m_CharWidth;
+  if ((this->m_CharWidth == 0) || (EditBoxWidth <= (2 * UIT_EDITBOX_HORIZONTAL_PADDING))) {
+    this->m_MaxDisplayChars = 1;
+  } else {
+    this->m_MaxDisplayChars = MIN ((EditBoxWidth + (this->m_CharWidth - 1) - (2 * UIT_EDITBOX_HORIZONTAL_PADDING)) / this->m_CharWidth, this->m_MaxStringLength);
+  }
 
   return Status;
 }
@@ -247,8 +251,10 @@ ClearEditBox (
 {
   EFI_STATUS  Status = EFI_SUCCESS;
 
-  this->m_EditBoxText[0]  = L'\0';
-  this->m_CurrentPosition = 0;
+  this->m_EditBoxText[0]        = L'\0';
+  this->m_EditBoxDisplayText[0] = L'\0';
+  this->m_CurrentPosition       = 0;
+  this->m_DisplayStartPosition  = 0;
 
   // Draw an empty edit box.
   //
@@ -266,7 +272,8 @@ WipeBuffer (
   IN  EditBox  *this
   )
 {
-  ZeroMem ((UINT8 *)&this->m_EditBoxText[0], UIT_EDITBOX_MAX_STRING_LENGTH * sizeof (this->m_EditBoxText[0]));
+  ZeroMem (this->m_EditBoxText, sizeof (this->m_EditBoxText));
+  ZeroMem (this->m_EditBoxDisplayText, sizeof (this->m_EditBoxDisplayText));
   return this->ClearEditBox (this);
 }
 
@@ -304,35 +311,75 @@ GetCurrentTextString (
 }
 
 static
-EFI_STATUS
-SetCurrentTextString (
-  IN        EditBox  *this,
-  IN        CHAR16   *NewTextString
+BOOLEAN
+IsInputCharacterAllowed (
+  IN EditBox  *this,
+  IN CHAR16   InputChar,
+  IN UINT32   Position
   )
 {
+  switch (this->m_InputFilter) {
+    case UIT_EDITBOX_INPUT_UNSIGNED_DECIMAL:
+      return (BOOLEAN)((InputChar >= L'0') && (InputChar <= L'9'));
+
+    case UIT_EDITBOX_INPUT_SIGNED_DECIMAL:
+      return (BOOLEAN)(((InputChar >= L'0') && (InputChar <= L'9')) ||
+                       ((InputChar == L'-') && (Position == 0)));
+
+    case UIT_EDITBOX_INPUT_TEXT:
+    default:
+      return (BOOLEAN)((InputChar >= 0x0020) && (InputChar <= 0x007E));
+  }
+}
+
+static
+EFI_STATUS
+SetCurrentTextString (
+  IN EditBox  *this,
+  IN CHAR16   *NewTextString
+  )
+{
+  UINT32   Index;
   UINT32   NewTextLen;
   UINT32   MaxLen;
   BOOLEAN  RenderRequired = FALSE;
 
-  NewTextLen = (UINT32)StrnLenS (NewTextString, (UIT_EDITBOX_MAX_STRING_LENGTH - 1));
-  // Return a pointer to the editbox string to the caller.
-  //
-  if (this->m_State == GRAYED) {
-    // update watermark as that is the only thing displayed
-    RenderRequired = 0 != StrnCmp (this->m_EditBoxWatermarkText, NewTextString, UIT_EDITBOX_MAX_STRING_LENGTH - 1);
-    StrnCpyS (this->m_EditBoxWatermarkText, sizeof (this->m_EditBoxWatermarkText)/sizeof (CHAR16), NewTextString, (UIT_EDITBOX_MAX_STRING_LENGTH - 1));
-  } else {
-    RenderRequired = 0 != StrnCmp (this->m_EditBoxText, NewTextString, UIT_EDITBOX_MAX_STRING_LENGTH - 1);
-    StrnCpyS (this->m_EditBoxText, sizeof (this->m_EditBoxText)/sizeof (CHAR16), NewTextString, (UIT_EDITBOX_MAX_STRING_LENGTH - 1));
-    if (UIT_EDITBOX_TYPE_PASSWORD != this->m_Type) {
-      StrnCpyS (this->m_EditBoxDisplayText, sizeof (this->m_EditBoxDisplayText)/sizeof (CHAR16), NewTextString, (UIT_EDITBOX_MAX_STRING_LENGTH - 1));
-    } else {
-      MaxLen = MIN (sizeof (this->m_EditBoxDisplayText), NewTextLen * sizeof (CHAR16));
+  if ((this == NULL) || (NewTextString == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
 
+  NewTextLen = (UINT32)StrnLenS (NewTextString, this->m_MaxStringLength + 1);
+  if (NewTextLen > this->m_MaxStringLength) {
+    return EFI_BAD_BUFFER_SIZE;
+  }
+
+  for (Index = 0; Index < NewTextLen; Index++) {
+    if (!IsInputCharacterAllowed (this, NewTextString[Index], Index)) {
+      return EFI_INVALID_PARAMETER;
+    }
+  }
+
+  if (this->m_State == GRAYED) {
+    // Update watermark as that is the only thing displayed.
+    RenderRequired = (BOOLEAN)(0 != StrnCmp (this->m_EditBoxWatermarkText, NewTextString, this->m_MaxStringLength));
+    StrnCpyS (this->m_EditBoxWatermarkText, ARRAY_SIZE (this->m_EditBoxWatermarkText), NewTextString, this->m_MaxStringLength);
+  } else {
+    RenderRequired = (BOOLEAN)(0 != StrnCmp (this->m_EditBoxText, NewTextString, this->m_MaxStringLength));
+    StrnCpyS (this->m_EditBoxText, ARRAY_SIZE (this->m_EditBoxText), NewTextString, this->m_MaxStringLength);
+    if (UIT_EDITBOX_TYPE_PASSWORD != this->m_Type) {
+      StrnCpyS (this->m_EditBoxDisplayText, ARRAY_SIZE (this->m_EditBoxDisplayText), NewTextString, this->m_MaxStringLength);
+    } else {
+      MaxLen = NewTextLen * sizeof (CHAR16);
       SetMem16 (this->m_EditBoxDisplayText, MaxLen, CHAR_BULLET_UNICODE);
+      this->m_EditBoxDisplayText[NewTextLen] = L'\0';
     }
 
     this->m_CurrentPosition = NewTextLen;
+    if (this->m_CurrentPosition > this->m_MaxDisplayChars) {
+      this->m_DisplayStartPosition = this->m_CurrentPosition - this->m_MaxDisplayChars;
+    } else {
+      this->m_DisplayStartPosition = 0;
+    }
   }
 
   if (RenderRequired) {
@@ -393,6 +440,8 @@ CopySettings (
   this->m_CurrentPosition      = prev->m_CurrentPosition;
   this->m_CharWidth            = prev->m_CharWidth;
   this->m_MaxDisplayChars      = prev->m_MaxDisplayChars;
+  this->m_MaxStringLength      = prev->m_MaxStringLength;
+  this->m_InputFilter          = prev->m_InputFilter;
   this->m_DisplayStartPosition = prev->m_DisplayStartPosition;
   StrnCpyS (this->m_EditBoxText, sizeof (this->m_EditBoxText)/sizeof (CHAR16), prev->m_EditBoxText, (UIT_EDITBOX_MAX_STRING_LENGTH - 1));
   StrnCpyS (this->m_EditBoxDisplayText, sizeof (this->m_EditBoxDisplayText)/sizeof (CHAR16), prev->m_EditBoxDisplayText, (UIT_EDITBOX_MAX_STRING_LENGTH - 1));
@@ -515,8 +564,8 @@ Draw (
         break;
 
       default:
-        if ((this->m_CurrentPosition < UIT_EDITBOX_MAX_STRING_LENGTH) &&
-            (InputChar >= 0x0020) && (InputChar <= 0x007E))               // Only Basic Latin range of (ASCII) printable characters are allowed.
+        if ((this->m_CurrentPosition < this->m_MaxStringLength) &&
+            IsInputCharacterAllowed (this, InputChar, this->m_CurrentPosition))
         {
           // For a password editbox, never show the actual character - just a bullet.
           //
@@ -581,7 +630,9 @@ Ctor (
   IN UINT32                         OrigX,
   IN UINT32                         OrigY,
   IN UINT32                         MaxDisplayChars,
+  IN UINT32                         MaxStringLength,
   IN UIT_EDITBOX_TYPE               Type,
+  IN UIT_EDITBOX_INPUT_FILTER       InputFilter,
   IN EFI_FONT_INFO                  *pFontInfo,
   IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalColor,
   IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalTextColor,
@@ -598,7 +649,9 @@ Ctor (
 
   // Check paramters.
   //
-  if (MaxDisplayChars > UIT_EDITBOX_MAX_STRING_LENGTH) {
+  if ((MaxDisplayChars == 0) || (MaxDisplayChars > UIT_EDITBOX_MAX_STRING_LENGTH) ||
+      (MaxStringLength == 0) || (MaxStringLength > UIT_EDITBOX_MAX_STRING_LENGTH))
+  {
     return;
   }
 
@@ -624,7 +677,9 @@ Ctor (
   this->m_pSelectionContext = pSelectionContext;
 
   this->m_MaxDisplayChars = MaxDisplayChars;
+  this->m_MaxStringLength = MaxStringLength;
   this->m_Type            = Type;
+  this->m_InputFilter     = InputFilter;
 
   this->m_CurrentPosition      = 0;
   this->m_DisplayStartPosition = 0;
@@ -751,6 +806,67 @@ Dtor (
 // Public
 //
 EditBox *
+new_EditBoxEx (
+  IN UINT32                         OrigX,
+  IN UINT32                         OrigY,
+  IN UINT32                         MaxDisplayChars,
+  IN UINT32                         MaxStringLength,
+  IN UIT_EDITBOX_TYPE               Type,
+  IN UIT_EDITBOX_INPUT_FILTER       InputFilter,
+  IN EFI_FONT_INFO                  *pFontInfo,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalTextColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pGrayOutColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pGrayOutTextColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pSelectTextColor,
+  IN CHAR16                         *pWatermarkText,
+  IN VOID                           *pSelectionContext
+  )
+{
+  EditBox  *EditBoxControl;
+
+  if ((pFontInfo == NULL) || (pNormalColor == NULL) || (pNormalTextColor == NULL) ||
+      (pGrayOutColor == NULL) || (pGrayOutTextColor == NULL) || (pSelectTextColor == NULL) ||
+      (InputFilter > UIT_EDITBOX_INPUT_SIGNED_DECIMAL))
+  {
+    return NULL;
+  }
+
+  EditBoxControl = (EditBox *)AllocateZeroPool (sizeof (EditBox));
+  ASSERT (EditBoxControl != NULL);
+  if (EditBoxControl == NULL) {
+    return NULL;
+  }
+
+  EditBoxControl->Ctor      = &Ctor;
+  EditBoxControl->Base.Dtor = &Dtor;
+  EditBoxControl->Ctor (
+                    EditBoxControl,
+                    OrigX,
+                    OrigY,
+                    MaxDisplayChars,
+                    MaxStringLength,
+                    Type,
+                    InputFilter,
+                    pFontInfo,
+                    pNormalColor,
+                    pNormalTextColor,
+                    pGrayOutColor,
+                    pGrayOutTextColor,
+                    pSelectTextColor,
+                    pWatermarkText,
+                    pSelectionContext
+                    );
+
+  if (EditBoxControl->Base.Draw == NULL) {
+    EditBoxControl->Base.Dtor (EditBoxControl);
+    EditBoxControl = NULL;
+  }
+
+  return EditBoxControl;
+}
+
+EditBox *
 new_EditBox (
   IN UINT32                         OrigX,
   IN UINT32                         OrigY,
@@ -766,32 +882,22 @@ new_EditBox (
   IN VOID                           *pSelectionContext
   )
 {
-  EditBox  *EB = (EditBox *)AllocateZeroPool (sizeof (EditBox));
-
-  ASSERT (NULL != EB);
-
-  if (NULL != EB) {
-    EB->Ctor      = &Ctor;
-    EB->Base.Dtor = &Dtor;
-
-    EB->Ctor (
-          EB,
-          OrigX,
-          OrigY,
-          MaxDisplayChars,
-          Type,
-          pFontInfo,
-          pNormalColor,
-          pNormalTextColor,
-          pGrayOutColor,
-          pGrayOutTextColor,
-          pSelectTextColor,
-          pWatermarkText,
-          pSelectionContext
-          );
-  }
-
-  return EB;
+  return new_EditBoxEx (
+           OrigX,
+           OrigY,
+           MaxDisplayChars,
+           MaxDisplayChars,
+           Type,
+           UIT_EDITBOX_INPUT_TEXT,
+           pFontInfo,
+           pNormalColor,
+           pNormalTextColor,
+           pGrayOutColor,
+           pGrayOutTextColor,
+           pSelectTextColor,
+           pWatermarkText,
+           pSelectionContext
+           );
 }
 
 VOID

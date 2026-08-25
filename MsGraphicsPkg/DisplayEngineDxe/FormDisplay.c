@@ -914,12 +914,13 @@ CreateFormControls (
   UI_MENU_OPTION                 *MenuOption;
   CHAR16                         *Description;
   FORM_DISPLAY_ENGINE_STATEMENT  *Statement;
-  BOOLEAN                        GridScope              = FALSE;
-  Grid                           *LocalGrid             = NULL;
-  UINT16                         CurrentColumn          = 0;
-  UINT16                         CurrentRow             = 0;
-  BOOLEAN                        FoundFirstGridSubtitle = FALSE;
-  BOOLEAN                        RenderNextOneOfAsRadio = FALSE;
+  BOOLEAN                        GridScope               = FALSE;
+  Grid                           *LocalGrid              = NULL;
+  UINT16                         CurrentColumn           = 0;
+  UINT16                         CurrentRow              = 0;
+  BOOLEAN                        FoundFirstGridSubtitle  = FALSE;
+  BOOLEAN                        RenderNextOneOfAsRadio  = FALSE;
+  BOOLEAN                        RenderNextStringNumeric = FALSE;
 
   // Define a canvas bounding rectangle that fills the form window.
   //
@@ -1033,6 +1034,7 @@ CreateFormControls (
         EFI_GUID  GridSelectCellOpcodeGuid = GRID_SELECT_CELL_OPCODE_GUID;
         EFI_GUID  BitmapOpcodeGuid         = BITMAP_OPCODE_GUID;
         EFI_GUID  RadioButtonGroupGuid     = RADIO_BUTTON_GROUP_OPCODE_GUID;
+        EFI_GUID  NumericEditBoxGuid       = NUMERIC_EDIT_BOX_OPCODE_GUID;
 
         // Check whether this is a UI Grid Start opcode.
         //
@@ -1134,6 +1136,8 @@ CreateFormControls (
           CurrentColumn = (UINT16)(DataPayload & 0x0000FFFF);
         } else if (CompareGuid (&RadioButtonGroupGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           RenderNextOneOfAsRadio = TRUE;
+        } else if (CompareGuid (&NumericEditBoxGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
+          RenderNextStringNumeric = TRUE;
         } else if (CompareGuid (&BitmapOpcodeGuid, (EFI_GUID *)((CHAR8 *)Statement->OpCode + sizeof (EFI_IFR_OP_HEADER)))) {
           UINT8                          *BMPData    = NULL;
           UINTN                          BMPDataSize = 0;
@@ -1596,8 +1600,11 @@ CreateFormControls (
 
       case EFI_IFR_STRING_OP:       // StringOp
       {
-        EFI_IFR_STRING  *String = (EFI_IFR_STRING *)Statement->OpCode;
-        SWM_RECT        LabelRect;
+        EFI_IFR_STRING            *String = (EFI_IFR_STRING *)Statement->OpCode;
+        SWM_RECT                  LabelRect;
+        UIT_EDITBOX_INPUT_FILTER  InputFilter;
+        UINT32                    MaxDisplayChars;
+        UINT32                    MaxStringLength;
 
         SWM_RECT_INIT (
           LabelRect,
@@ -1671,20 +1678,25 @@ CreateFormControls (
         // TODO
         FontInfo.FontSize = MsUiGetFixedFontHeight ();             // Cell height for fixed font.
 
-        EditBox  *E = new_EditBox (
+        InputFilter             = RenderNextStringNumeric ? UIT_EDITBOX_INPUT_UNSIGNED_DECIMAL : UIT_EDITBOX_INPUT_TEXT;
+        MaxStringLength         = MIN ((UINT32)String->MaxSize, UIT_EDITBOX_MAX_STRING_LENGTH);
+        MaxDisplayChars         = MIN (MaxStringLength, 32);
+        RenderNextStringNumeric = FALSE;
+
+        EditBox  *E = new_EditBoxEx (
                         (GridScope ? 0 : (UINT32)MenuOption->Col),
                         (GridScope ? 0 : (UINT32)MenuOption->Row),
-                        String->MaxSize,
+                        MaxDisplayChars,
+                        MaxStringLength,
                         UIT_EDITBOX_TYPE_SELECTABLE,
+                        InputFilter,
                         &FontInfo,
                         &gMsColorTable.EditBoxNormalColor,
                         &gMsColorTable.EditBoxTextColor,
                         &gMsColorTable.EditBoxGrayoutColor,
                         &gMsColorTable.EditBoxTextGrayoutColor,
                         &gMsColorTable.EditBoxSelectColor,
-                        //      (String->Question.Flags & EFI_IFR_FLAG_READ_ONLY) ? (CHAR16 *) Statement->CurrentValue.Buffer : NULL,
-                        (CHAR16 *)Statement->CurrentValue.Buffer,
-                        //      NULL,
+                        NULL,
                         MenuOption
                         );
         ASSERT (NULL != E);
@@ -1694,6 +1706,14 @@ CreateFormControls (
         }
 
         MenuOption->BaseControl = &E->Base;
+        if (Statement->CurrentValue.Buffer != NULL) {
+          Status = E->SetCurrentTextString (E, (CHAR16 *)Statement->CurrentValue.Buffer);
+          if (EFI_ERROR (Status)) {
+            DEBUG ((DEBUG_WARN, "WARN [DE]: Ignoring invalid initial edit-box value (%r).\r\n", Status));
+            E->ClearEditBox (E);
+            Status = EFI_SUCCESS;
+          }
+        }
 
         // Add the control to either the current grid or the canvas, depending on scope.
         //

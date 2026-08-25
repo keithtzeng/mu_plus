@@ -20,6 +20,16 @@ typedef enum {
   UIT_EDITBOX_TYPE_PASSWORD
 } UIT_EDITBOX_TYPE;
 
+// EditBox input filters. These affect accepted input, not presentation or
+// focus behavior. Numeric filters keep their value as text for callers to
+// parse or store as appropriate.
+//
+typedef enum {
+  UIT_EDITBOX_INPUT_TEXT,
+  UIT_EDITBOX_INPUT_UNSIGNED_DECIMAL,
+  UIT_EDITBOX_INPUT_SIGNED_DECIMAL
+} UIT_EDITBOX_INPUT_FILTER;
+
 //////////////////////////////////////////////////////////////////////////////
 // EditBox Class Definition
 //
@@ -36,6 +46,8 @@ typedef struct _EditBox {
   UIT_EDITBOX_TYPE                 m_Type;
   SWM_RECT                         m_EditBoxBounds;
   UINT32                           m_MaxDisplayChars;
+  UINT32                           m_MaxStringLength;
+  UIT_EDITBOX_INPUT_FILTER         m_InputFilter;
   CHAR16                           m_EditBoxText[UIT_EDITBOX_MAX_STRING_LENGTH + 1];            // Include NULL terminator.
   CHAR16                           m_EditBoxDisplayText[UIT_EDITBOX_MAX_STRING_LENGTH + 1];     // Include NULL terminator.
   CHAR16                           m_EditBoxWatermarkText[UIT_EDITBOX_MAX_STRING_LENGTH + 1];   // Include NULL terminator.
@@ -61,7 +73,9 @@ typedef struct _EditBox {
     IN UINT32                         OrigX,
     IN UINT32                         OrigY,
     IN UINT32                         MaxDisplayChars,
+    IN UINT32                         MaxStringLength,
     IN UIT_EDITBOX_TYPE               Type,
+    IN UIT_EDITBOX_INPUT_FILTER       InputFilter,
     IN EFI_FONT_INFO                  *FontInfo,
     IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalColor,
     IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalTextColor,
@@ -95,6 +109,24 @@ typedef struct _EditBox {
 //////////////////////////////////////////////////////////////////////////////
 // Public
 //
+EditBox *
+new_EditBoxEx (
+  IN UINT32                         OrigX,
+  IN UINT32                         OrigY,
+  IN UINT32                         MaxDisplayChars,
+  IN UINT32                         MaxStringLength,
+  IN UIT_EDITBOX_TYPE               Type,
+  IN UIT_EDITBOX_INPUT_FILTER       InputFilter,
+  IN EFI_FONT_INFO                  *FontInfo,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pNormalTextColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pGrayOutColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pGrayOutTextColor,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *pSelectTextColor,
+  IN CHAR16                         *pWatermarkText,
+  IN VOID                           *pSelectionContext
+  );
+
 EditBox *
 new_EditBox (
   IN UINT32                         OrigX,
