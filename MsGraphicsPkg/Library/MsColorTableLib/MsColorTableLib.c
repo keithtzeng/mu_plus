@@ -291,11 +291,11 @@ ApplyDarkSettingsColorProfile (
   gMsColorTable.ButtonTextNormalColor     = mDarkTextColor;
   gMsColorTable.ButtonTextSelectColor     = mDarkTextColor;
   gMsColorTable.ButtonHighlightBoundColor = mDarkFocusColor;
-  gMsColorTable.ButtonLinkNormalColor     = mDarkCanvasColor;
+  gMsColorTable.ButtonLinkNormalColor     = mDarkSurfaceColor;
   gMsColorTable.ButtonLinkHoverColor      = mDarkHoverColor;
   gMsColorTable.ButtonLinkSelectColor     = mDarkSelectedColor;
   gMsColorTable.ButtonLinkGrayoutColor    = mDarkPanelColor;
-  gMsColorTable.ButtonLinkRingColor       = mDarkCanvasColor;
+  gMsColorTable.ButtonLinkRingColor       = mDarkFocusColor;
   gMsColorTable.ButtonLinkTextNormalColor = mDarkTextColor;
   gMsColorTable.ButtonLinkTextSelectColor = mDarkTextColor;
 
